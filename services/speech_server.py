@@ -280,7 +280,7 @@ class SpeechServer:
             return {"status": "ok", "model": self.engine.model, "sample_rate": self.engine.sample_rate,
                     "default_voice": self.default, "voices_loaded": sorted(self.voices),
                     "builtin_voices": list(self.engine.builtin_voices),
-                    "streaming": self.stream, "pid": os.getpid(), "gpu": gpu}
+                    "streaming": self.stream, "pid": getattr(self.engine, "pid", None) or os.getpid(), "gpu": gpu}
 
         @app.post("/v1/audio/speech")
         async def speech(req: SpeechRequest):

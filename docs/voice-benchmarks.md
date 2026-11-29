@@ -283,6 +283,30 @@ In a blind ranking of 12 lines (ties allowed, the same loudness and the silence 
 Aldin's average places were Breeze 1.42, ZONOS3 1.75 and Chatterbox 2.00. In the Voice preset's own
 clip the three tied in three of four rounds. Breeze stays the voice.
 
+### Breeze-TTS-2.cpp, 29 November
+
+[Breeze-TTS-2.cpp](https://github.com/HoppouAI/Breeze-TTS-2.cpp) is a C++ port of the same Breeze TTS 2
+weights on ggml, built with CUDA (its Vulkan build needs Vulkan's development files). It ran at Q8_0
+behind a thin engine on the shared speech server (`services/tts-breeze2cpp`, in Breeze's venv), which
+rewrites tags and adds the pause after each sentence as the Voice preset does. Each build ran beside
+the 27B with the live voice stopped: 20 of Winston's lines in his home voice (`minter_card2_aged`),
+p254 and p226.
+
+| | Voice preset (chained) | Voice preset, unchained | Breeze-TTS-2.cpp Q8_0 |
+| --- | --- | --- | --- |
+| First sound, median | 0.18 s | 0.17 s | 0.11 s |
+| Real-time factor | 0.40 | 0.41 | 0.27 |
+| Word errors | 2.0% | 3.7% | 3.6% |
+| GPU memory, peak | 5.5 GB | 5.4 GB | 4.6 GB |
+
+The .cpp server cannot chain sentences: every piece uses the clip alone, and it hands back audio,
+not the codes it made. Chaining through the engine works but re-encodes the clip and the last
+sentence on every request, 1.5 s each. Its f16 file (6 GB) does not fit beside the brain.
+
+In a blind ranking Aldin heard the three builds as the same in both rounds he ranked. The lines are
+mostly one sentence, where chaining makes no difference, so the Voice preset stays: the .cpp build
+saves 0.07 s and 0.9 GB, which nothing on the card is waiting for, and would lose chaining.
+
 ## Reference clips
 
 ### Clarity in noise, by reference voice, 8 October
