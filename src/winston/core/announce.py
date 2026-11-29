@@ -111,13 +111,21 @@ def mention_note(items: list[dict]) -> str:
     briefing = [i for i in items if i.get("part") == "briefing"]
     lines = []
     for i in items:
-        lines.append(f"- {i['extension']} ({i['kind']}), nudge \"{i['id']}\": \"{i['say']}\" {_nudge_facts(i)}"
+        lines.append(f"- {'briefing: ' if i.get('part') == 'briefing' else ''}{i['extension']} ({i['kind']}), nudge \"{i['id']}\": \"{i['say']}\" {_nudge_facts(i)}"
                      + (f" He said when putting it off: \"{i['reason']}\"." if i.get("reason") else ""))
     name = "the morning briefing" if datetime.now().hour < 12 else "today's briefing (his first conversation today)"
-    what = name if briefing and len(briefing) == len(items) else \
-        "things to mention" if not briefing else f"things to mention and {name}"
-    return (f"\n\n{MENTION_MARK} after answering, give him {what}, briefly, in your own "
-            f"words. All of it is here; do not call a tool to gather more:\n" + "\n".join(lines) +
+    if briefing and not any(i.get("asked", True) for i in briefing):
+        # He did not ask for it: offer it, never read it out unasked (Aldin, 2026-11-29).
+        others = len(briefing) < len(items)
+        what = (("mention the things that are not part of the briefing, then " if others else "") +
+                f"ask him in one short question whether he wants {name}. Give it, briefly and in your own "
+                f"words, only if he says yes; if he says no or talks about something else, drop it")
+    else:
+        what = "give him " + (name if briefing and len(briefing) == len(items) else
+                              "things to mention" if not briefing else f"things to mention and {name}") + \
+            ", briefly, in your own words"
+    return (f"\n\n{MENTION_MARK} after answering, {what}. All of it is here; do not call a tool to gather "
+            f"more:\n" + "\n".join(lines) +
             "\nIf he answers one, call follow_up with its nudge id (later, dismiss, mute, why).]")
 
 

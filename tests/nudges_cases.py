@@ -27,6 +27,7 @@ os.environ["TZ"] = "Europe/Stockholm"
 harness.detail_on_pass = False
 
 from winston.config.schema import ExtensionConfig, WinstonConfig  # noqa: E402
+from winston.core.announce import mention_note  # noqa: E402
 from winston.extension_host.nudges import Nudges, nudge_id  # noqa: E402
 
 Z = ZoneInfo("Europe/Stockholm")
@@ -208,6 +209,7 @@ async def rules():
     expect("a later conversation that day is not the briefing", await n.mentions("turn on the lamp") == [])
     got = await n.mentions("what's new?")
     expect("asking what's new gives them", sorted(i["say"] for i in got) == ["Story 3.", "Story 4."], got)
+    expect("and asked for, they are given straight away", "give him" in mention_note(got), got)
     expect("each is handed out once", await n.mentions("what's new?") == [])
 
     # A briefing kind never interrupts; the first conversation after briefing_from gets it.
@@ -230,6 +232,9 @@ async def rules():
     got = await n.mentions("good morning")
     expect("the first conversation after it gets the briefing", [i["say"] for i in got] == ["Your digest."]
            and got[0]["part"] == "briefing", got)
+    note = mention_note(got)
+    expect("a briefing he did not ask for is offered, not read out", got[0]["asked"] is False
+           and "whether he wants" in note and "only if he says yes" in note, note)
     await n.handle("gym", "nudge.push", {"kind": "digest", "nudge": {"about": "d2", "say": "More."}})
     expect("and only the first that day", await n.mentions("lights on") == [])
 

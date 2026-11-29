@@ -144,7 +144,8 @@ actions go into the conversation with it, and into the Talk page's typed convers
    answer needs no wake word. The browser's mic is always open.
 
 Next-talk nudges and the briefing are added to your message at your next turn, on any channel, and he
-mentions them after answering. Every delivered nudge shows on the Talk page with where it went.
+mentions them after answering. A briefing you did not ask for is only offered ("Want your briefing,
+sir?"): he gives it if you say yes and drops it otherwise. Asking what's new gets it straight away. Every delivered nudge shows on the Talk page with where it went.
 
 ## Answering a nudge
 

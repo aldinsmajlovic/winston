@@ -515,7 +515,7 @@ class Nudges:
                     continue
                 what, why = self.decide(rec, spec, self._home[1])
                 if what == "next_talk" or (what == "briefing" and (asked or morning)):
-                    out.append({**self.payload(rec, spec), "part": what})
+                    out.append({**self.payload(rec, spec), "part": what, "asked": asked})
                     self._said(rec, spec, "conversation", why)
             if morning:
                 self.state["briefed"] = today
