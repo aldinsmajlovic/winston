@@ -117,7 +117,10 @@ export function MemoryBar({ page, presets, recommend }: { page: SettingsState; p
         // Takes no room in the column: no height, and its -mb-6 gives back the column's gap-6, so nothing moves
         // when it comes. A copy of what the card says, so hidden: the card's live region says it once.
         <div className="sticky top-0 z-10 -mb-6 h-0 max-sm:hidden" aria-hidden>
-          <div className="flex animate-in flex-col gap-2 border-b bg-background py-3 duration-300 ease-enter fade-in">
+          {/* Out over the column's padding (main's p-4, md:p-6), and its ground and rule on to the window's right
+              edge past a column narrower than the pane, so the cards scroll under one band rather than their sides
+              running up past a strip their width. A border image's outset paints there without scrolling sideways. */}
+          <div className="-mx-4 flex animate-in flex-col gap-2 border-b bg-background px-4 py-3 duration-300 ease-enter [border-image:linear-gradient(to_top,var(--border)_1px,var(--background)_1px)_fill_0_/_0_/_0_100vw_0_0] fade-in md:-mx-6 md:px-6">
             <UseBar use={use} className="h-2.5 rounded-sm" decorative />
             <StatusLine tone={TONE[tone]}>{says}</StatusLine>
           </div>

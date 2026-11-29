@@ -226,8 +226,8 @@ estimated from its weights, and the legend marks its size ≈.
 
 The card scrolls with the page. Once it is out of view above, a slim strip with only the bar and its
 verdict pins to the top edge, on the page's background with a rule under it, so the picks below change in
-sight of it. It fades in. On a phone it does not show, since a wrapped verdict would take too much of the
-screen.
+sight of it. Its band runs the pane's full width, so the cards scroll under it rather than past its
+sides. It fades in. On a phone it does not show, since a wrapped verdict would take too much of the screen.
 
 The What runs his brain card has, from the top:
 
