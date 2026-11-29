@@ -51,7 +51,7 @@ sat.Conversation, sat.stale, sat.PREWARM_SECS = FakeConversation, fake_stale, 0.
 def box() -> sat.Satellite:
     s = sat.Satellite.__new__(sat.Satellite)
     s.cfg, s.room, s.feed, s._last_turn = WinstonConfig.model_validate({"llm": {"model": "x"}}), "test", None, None
-    s.conversation = s._building = s._warmed = s.task = None
+    s.conversation = s._building = s._warmed = s.task = s._media = s._playing = None
     s._uses = 0
     s._lock = asyncio.Lock()
 
@@ -202,8 +202,37 @@ async def pauses():
     check("a blip after the wake word waits for the request", got is not None and len(got[0]) > sat.MIC_RATE, True)
 
 
+async def chatter_cut(playing: bool, hold: bool = False) -> float:
+    """Seconds of nonstop speech (party chatter) a request takes in before it ends, the limits scaled down."""
+    s = box()
+    s._chatting, s._vad = False, SimpleNamespace(voice_confidence=lambda b: 1.0)
+    s.cfg.channels.satellite.music_request_secs = 0.5
+    s._playing = sat.MediaPlayerState.PLAYING if playing else sat.MediaPlayerState.IDLE
+    run, chunk = sat.Run(hold=hold), np.full(160, 1000, np.int16)        # 10 ms at 16 kHz
+
+    async def feed():
+        while True:
+            run.mic.put_nowait(chunk)
+            await asyncio.sleep(0.01)
+    feeding, limit = asyncio.create_task(feed()), sat.MAX_REQUEST_SECS
+    sat.MAX_REQUEST_SECS = 1.2
+    try:
+        got = await asyncio.wait_for(s._listen(run), 2.0)
+    finally:
+        sat.MAX_REQUEST_SECS = limit
+        feeding.cancel()
+    return round(len(got[0]) / sat.MIC_RATE, 1)
+
+
+async def chatter():
+    check("chatter over music: cut at music_request_secs", await chatter_cut(True), 0.5)
+    check("chatter, nothing playing: the usual limit", await chatter_cut(False), 1.2)
+    check("hold to talk over music: the usual limit", await chatter_cut(True, hold=True), 1.2)
+
+
 asyncio.run(main())
 asyncio.run(pauses())
+asyncio.run(chatter())
 finish_checks("satellite: one build at a time, a cut-short wake's build kept, prewarm only on a changed prompt "
               "and never in a wake's way, warmed again after a brain restart, a failed build tried again, a pause ends a request only when it sounds "
-              "finished and ends a sentence, longer in a chat ok")
+              "finished and ends a sentence, longer in a chat, sooner over music ok")

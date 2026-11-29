@@ -577,6 +577,11 @@ class SatelliteChannel(Model):
                                                  "answer him after a reply that did nothing in the house, so "
                                                  "you can stop to think between sentences.",
                                      json_schema_extra=ui(hidden=True, unit="s", group=TURN_TAKING))
+    music_request_secs: float = Field(15.0, ge=5.0, le=60.0, title="Longest request over music",
+                                      description="While the box plays music a request ends after this long: "
+                                                  "the box turns the music down while it listens, and room "
+                                                  "chatter never pauses. Hold to talk has no limit.",
+                                      json_schema_extra=ui(hidden=True, unit="s", group=TURN_TAKING))
     barge_in_secs: float = Field(0.0, ge=0.0, le=2.0, title="Talk over him for at least",
                                  description="Longer if his own voice or the room stops him.",
                                  json_schema_extra=ui(hidden=True, unit="s", labels={"0": "Off"}, group=TALKING_OVER,

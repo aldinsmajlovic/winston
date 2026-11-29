@@ -1948,6 +1948,7 @@ export interface components {
              *       "end_silence_secs": 0.8,
              *       "unfinished_silence_secs": 2.5,
              *       "chat_silence_secs": 1.5,
+             *       "music_request_secs": 15,
              *       "barge_in_secs": 0,
              *       "barge_in_volume": 0.6,
              *       "barge_in_gain_db": 30,
@@ -4141,6 +4142,12 @@ export interface components {
              */
             chat_silence_secs?: number;
             /**
+             * Longest request over music
+             * @description While the box plays music a request ends after this long: the box turns the music down while it listens, and room chatter never pauses. Hold to talk has no limit.
+             * @default 15
+             */
+            music_request_secs?: number;
+            /**
              * Talk over him for at least
              * @description Longer if his own voice or the room stops him.
              * @default 0
@@ -5070,6 +5077,7 @@ export interface components {
              *         "end_silence_secs": 0.8,
              *         "follow_up_secs": 6,
              *         "http_port": 8702,
+             *         "music_request_secs": 15,
              *         "session_idle_mins": 10,
              *         "unfinished_silence_secs": 2.5
              *       },

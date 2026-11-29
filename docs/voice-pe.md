@@ -164,13 +164,14 @@ sequenceDiagram
 
 When you pause for 0.3 s, the box starts transcribing what you said and Smart Turn judges whether it
 sounds finished. If you go on, both are thrown away. Which silence then ends the request depends on what
-you said and on his last reply. All three are config.yaml only, in `channels.satellite`.
+you said and on his last reply. All of these are config.yaml only, in `channels.satellite`.
 
 | Setting | Key | Default | When it applies |
 | --- | --- | --- | --- |
 | Silence before he answers | `end_silence_secs` | 0.8 s | A request that sounds finished and ends a sentence |
 | Silence mid-sentence | `unfinished_silence_secs` | 2.5 s | It sounds unfinished ("what to have in my living room because"), or has no full stop ("Tell me about"). Raise it if he cuts you off mid-thought |
 | Pause in a conversation | `chat_silence_secs` | 1.5 s | A finished sentence in answer to a reply that only talked, so you can stop to think. After a reply that acted, a quick "even warmer" still ends after `end_silence_secs` |
+| Longest request over music | `music_request_secs` | 15 s | While the box plays music, which it turns down 20 dB while it listens: room chatter never pauses, so without it a request ran the full 60 s. Hold to talk keeps 60 s |
 
 Each verdict is in the log (`sounds finished 0.01`, `no full stop`). With hold to talk, the request ends
 when you let go of the button instead. How the browser judges the same pause is on

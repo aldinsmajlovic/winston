@@ -636,7 +636,9 @@ class Satellite:
         what to have in my living room because") gets unfinished_silence_secs. Speech after the pause
         throws both away. A request starts with MIN_SPEECH_SECS of voice: a single voiced frame (the wake word's
         own tail, in the first 32 ms) once switched it to the pause rule, so the pause before he spoke ended it
-        with nothing said, 8 of 95 wakes during music. Returns the audio and that transcription."""
+        with nothing said, 8 of 95 wakes during music. While the box plays music (ducked 20 dB for the whole run)
+        a request ends after music_request_secs: party chatter never paused and held one open 59 s. Returns the
+        audio and that transcription."""
         buf, voiced = np.zeros(0, np.int16), []
         min_voiced = MIN_SPEECH_SECS * MIC_RATE / VAD_FRAME
         sat = self.cfg.channels.satellite
@@ -646,13 +648,17 @@ class Satellite:
         guess_at = int(GUESS_SECS * MIC_RATE / VAD_FRAME)
         guess: asyncio.Task | None = None
         finished: asyncio.Task | None = None
+        music = not run.hold and (self._media is not None or self._playing == MediaPlayerState.PLAYING)
+        longest = sat.music_request_secs if music else MAX_REQUEST_SECS
         t0 = time.perf_counter()
         try:
             while True:
                 # The box streams silence too, so the limit is checked on every chunk, not only when none comes.
                 started = sum(voiced) >= min_voiced
-                timeout = (run.start_timeout if not started else MAX_REQUEST_SECS) - (time.perf_counter() - t0)
+                timeout = (run.start_timeout if not started else longest) - (time.perf_counter() - t0)
                 if timeout <= 0:
+                    if started:
+                        logger.info(f"{self.room}: request cut at {longest:g} s{' (music playing)' if music else ''}")
                     break
                 try:
                     chunk = await asyncio.wait_for(run.mic.get(), timeout)

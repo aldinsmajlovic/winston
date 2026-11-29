@@ -170,6 +170,7 @@ measured on real requests, and the variable each key is stored under. To change 
 | `channels.satellite.end_silence_secs` | 0.8 s | Silence that ends a request that sounds finished |
 | `channels.satellite.unfinished_silence_secs` | 2.5 s | Silence that ends one that does not; raise it if he cuts you off mid-thought |
 | `channels.satellite.chat_silence_secs` | 1.5 s | Silence that ends a finished sentence in answer to a reply that only talked |
+| `channels.satellite.music_request_secs` | 15 s | The longest request while the box plays music (60 s otherwise and for hold to talk) |
 | `channels.satellite.barge_in_secs` | 0 (off) | Talking over him on a room box, with `barge_in_volume` (0.6), `barge_in_gain_db` (30) and `barge_in_grace_secs` (3 s) ([Voice PE](voice-pe.md#ending-a-conversation-and-the-button)) |
 | `providers.home_assistant.mcp_path` | `/api/mcp` | Home Assistant's MCP server path; a proxy's prefix goes in the address |
 | `memory.dir` | `memory` | The memory folder, in the data folder |
