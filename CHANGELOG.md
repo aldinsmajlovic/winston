@@ -3,7 +3,7 @@
 What each release brings, newest first. Winston shows the entries newer than yours on Status before
 you update, and `winston update` prints them after.
 
-## 0.1.30 (unreleased)
+## 0.1.30 (2026-12-02)
 
 - A hosted brain starts at OpenRouter with DeepSeek V4.1 Flash 1017, as hosted speaking and hearing
   start at OpenRouter, so one key serves all three. Any OpenAI-compatible address still works.
