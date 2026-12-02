@@ -405,13 +405,14 @@ modes: a setting is on its page or, for what nobody sets by hand, only in config
 
 Anything a machine already knows is a searchable dropdown filled from `/api/options/{name}`, and a
 typed value still works when the list is empty. A list that cannot be fetched (no token yet, the server
-down) leaves a plain text box with the reason in a line under it.
+down, an answer of a shape it does not expect, such as another server at Home Assistant's address) leaves
+a plain text box with the reason in a line under it.
 
 | Field | Filled from |
 | --- | --- |
 | Brain model | Running: the brain's server (`/models`), following an unsaved base URL. Downloaded: the Hugging Face cache the engine reads, with each model's size on disk ([which models are listed](#which-models-are-listed)). Suggested: the presets' models for that engine. Typed: the Hub and Ollama's library ([finding a model](#finding-a-model)) |
 | Voice | Clips in `data/voices/`, your cloned voices and the TTS server's built-in voices |
-| Speech-to-text model | The models onnx-asr knows, downloaded ones marked |
+| Speech-to-text model | The models onnx-asr knows, downloaded ones marked; for a hearing server, its transcription models where it lists them (OpenRouter), else its `/models` ([voices](voices.md)) |
 | Home Assistant entities, sensors, domains | Home Assistant's states, with each entity's name, state and an icon for its type |
 | Your Discord user ID, contacts | The members of the bot's servers, a pasted id looked up ([Discord](discord.md)) |
 | Sound before an announcement | None, and the sounds in `assets/sounds/` and `data/sounds/` |

@@ -17,6 +17,7 @@ from typing import get_args
 from urllib.parse import urlparse
 
 import httpx
+from loguru import logger
 from pydantic import BaseModel
 
 from winston.config import data_dir, repo_root
@@ -810,7 +811,11 @@ async def _ha_states(cfg: WinstonConfig, params: dict) -> tuple[list[dict], str]
     if not _same_server(saved.url if saved else None, url):            # the saved token is for that one only
         raise HAUnset("Save the new address first: his token goes only to the Home Assistant it was made for.")
     ha = HomeAssistant(cfg, url)
-    return await ha.get("/api/states"), ha.url
+    states = await ha.get("/api/states")
+    if not isinstance(states, list) or not all(isinstance(s, dict) and isinstance(s.get("entity_id"), str)
+                                               for s in states):
+        raise HAUnset(f"{ha.url} answers, but not as Home Assistant does. Check the address.")
+    return states, ha.url
 
 
 async def _ha_entities(cfg: WinstonConfig, params: dict) -> Options:
@@ -1003,8 +1008,12 @@ async def options(name: str, cfg: WinstonConfig, params: dict) -> Options | None
     fn = PROVIDERS.get(name)
     if fn is None:
         return None
-    out = fn(cfg, params)
-    return await out if inspect.isawaitable(out) else out
+    try:
+        out = fn(cfg, params)
+        return await out if inspect.isawaitable(out) else out
+    except Exception as e:                                              # noqa: BLE001  (an answer of an odd shape)
+        logger.exception(f"options {name} failed")
+        return Options(name=name, choices=[], ok=False, source=f"Can't read this list: {failure_words(e)}")
 
 
 async def check_home_assistant(cfg: WinstonConfig, url: str | None,

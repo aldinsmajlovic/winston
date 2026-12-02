@@ -27,9 +27,12 @@ SAVED, OTHER = f"http://127.0.0.1:{saved_port}", f"http://127.0.0.1:{other_port}
 seen: list[tuple[int, str, str]] = []          # (port, path, Authorization)
 
 
+odd = False                                    # answer every path with an object, as a server that is not HA
+
+
 async def record(request):
     seen.append((request.url.port, request.path, request.headers.get("Authorization", "")))
-    return web.json_response([] if request.path == "/api/states" else {"data": []})
+    return web.json_response([] if request.path == "/api/states" and not odd else {"data": []})
 
 
 def heard(port: int) -> set[str]:
@@ -73,6 +76,17 @@ async def keys():
         check("ha_entities: the saved Home Assistant gets its token", heard(saved_port), {"Bearer ha-key"})
         check("an address with a port that is no number is another server",
               options._same_server(SAVED, "http://127.0.0.1:x"), False)
+
+        # Something else at Home Assistant's address answers with an object, not a list: each list says so
+        # instead of a 500 (found 2026-12-02).
+        global odd
+        odd = True
+        for name in ("ha_entities", "ha_domains", "ha_notify"):
+            got = await options.options(name, cfg, {})
+            check(f"{name}: an answer of another shape is a list that says so", (got.ok, bool(got.source)), (False, True))
+        check("ha_entities: says the address is not Home Assistant",
+              "not as Home Assistant does" in (await options.options("ha_entities", cfg, {})).source, True)
+        odd = False
     finally:
         await runner.cleanup()
 
@@ -115,4 +129,4 @@ async def main():
 
 asyncio.run(main())
 finish_checks("api guard: keys go only to their own server, the UI serves only its own files, "
-              "a foreign Host is refused")
+              "a foreign Host is refused, an odd answer is no 500")
