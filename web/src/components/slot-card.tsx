@@ -93,7 +93,7 @@ export function ownModel(kind: Kind, config: Config, preset: Preset | undefined)
   return kind === 'stt' && !!model && model !== config.stt?.model
 }
 
-type Choice = { value: string; icon?: string | null; title: string; line: string }
+type Choice = { value: string; icon?: string | null; title: string; line: string; disabled?: boolean }
 
 /** A dropdown of choices with an icon and a second line each; the trigger shows the title alone. A value no
  * choice has is named by `custom` (or Custom), not picked. */
@@ -115,7 +115,7 @@ function Choices({ id, value, onChange, items, custom }: { id: string; value: st
       </SelectTrigger>
       <SelectContent position="popper" className="max-w-(--radix-select-trigger-width)">
         {items.map((c) => (
-          <SelectItem key={c.value} value={c.value}>
+          <SelectItem key={c.value} value={c.value} disabled={c.disabled && c.value !== value}>
             {/* The second line starts under the title, not under the icon. */}
             <KindIcon name={c.icon} className="mt-0.5 self-start" />
             <span className="flex flex-col gap-0.5">
@@ -175,7 +175,11 @@ export function SlotCard({ page, kind, title, presets, setup, children }: Props)
               id={`${kind}-engine`}
               value={way?.way ?? CUSTOM}
               onChange={(w) => void choose(ways.find((x) => x.way === w)?.presets[0].id ?? '')}
-              items={ways.map((w) => ({ value: w.way, icon: w.icon, title: w.title, line: w.hint }))}
+              items={ways.map((w) => {
+                // No NVIDIA card answers: greyed, saying why, unless it is the saved pick (a config from another computer).
+                const noCard = w.way === 'gpu' && !!have && !have.includes('cuda')
+                return { value: w.way, icon: w.icon, title: w.title, line: noCard ? 'Needs an NVIDIA card, and none answers on his computer.' : w.hint, disabled: noCard }
+              })}
             />
           ) : (
             <Choices

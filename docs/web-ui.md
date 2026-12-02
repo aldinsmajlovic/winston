@@ -374,7 +374,8 @@ models that run that way, the recommended one first:
 | Hosted | the provider's model, typed | the provider's model, typed |
 
 Picking a way picks its recommended model. A hearing model set in config.yaml that no preset names shows
-under Model by its name.
+under Model by its name. On a computer where no NVIDIA card answers, The graphics card is greyed out and
+says so, unless it is the saved pick.
 
 ## How settings pages work
 
