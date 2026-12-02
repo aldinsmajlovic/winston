@@ -44,7 +44,7 @@ from winston.core import lines
 from winston.core import persona as persona_file
 from winston.core import directory, guard, lockdown, region
 from winston.core.anthropic_chat import AnthropicChat
-from winston.core.common import Once, entity_names, key, log_event, rewrap, words_pattern
+from winston.core.common import Once, entity_names, failure_words, key, log_event, rewrap, words_pattern
 from winston.core.diary import Diary
 from winston.core.memory import make_memory_tools, prompt_block
 from winston.core.rooms import make_start_over_tool, plain_words, scoped_by_name, start_over
@@ -675,6 +675,12 @@ class WinstonLLM(OpenAILLMService):
         return params
 
 
+# In place of the map of the house when Home Assistant could not be reached as the conversation started.
+HOME_AWAY = ("# The house\n\nHome Assistant could not be reached when this conversation started, so you can neither "
+             "see nor control anything in the house now. Asked to, say so in one sentence: it may be restarting, and "
+             "a new conversation tries again.")
+
+
 def build_llm(cfg: WinstonConfig, channel: str = "voice", house: str = "", slot: int | None = None,
               private: bool = True) -> OpenAILLMService:
     from winston.api.options import served_model
@@ -730,18 +736,24 @@ class Brain:
         if ha is not None and not os.environ.get(ha.token_env):     # a new install, Home Assistant not connected yet
             logger.warning(f"Home Assistant: {ha.token_env} is not set (data/.env), so he answers without the home")
             ha = None
-        if ha is None:
-            self.llm = self._build()
-        else:
-            # Built again with the map of the house, which needs Home Assistant read first.
-            snap = await directory.home(self.cfg)
-            self.llm = self._build(directory.house_map(self.cfg, snap))
-            self._areas = directory.device_areas(self.cfg, snap)
+        away = ""
+        if ha is not None:
+            snap = await directory.home(self.cfg)               # for the map of the house, read before the timing
             token = os.environ[ha.token_env]
             self._mcp = MCPClient(server_params=StreamableHttpParameters(
                 url=ha.url.rstrip("/") + ha.mcp_path, headers={"Authorization": f"Bearer {token}"}))
             t0 = time.perf_counter()
-            await self._mcp.start()
+            try:
+                await self._mcp.start()
+            except Exception as e:                                      # noqa: BLE001  (down, restarting, refused)
+                # He still answers, without the home, rather than not at all; the next conversation tries again.
+                logger.warning(f"Home Assistant MCP not reached ({failure_words(e)}), so he answers without the home")
+                self._mcp, ha, away = None, None, HOME_AWAY
+        if ha is None:
+            self.llm = self._build(away)
+        else:
+            self.llm = self._build(directory.house_map(self.cfg, snap))
+            self._areas = directory.device_areas(self.cfg, snap)
             self.tools = await self._mcp.register_tools(self.llm)
             from winston.providers.home_assistant import trimmed, unusable
             if drop := unusable([t.name for t in self.tools.standard_tools], snap):

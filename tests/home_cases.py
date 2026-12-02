@@ -280,4 +280,23 @@ check("a description of only aliases is none", tool_description("Aliases: ['movi
 check("a long one is cut at a word", tool_description("word " * 60)[-5:], "word…")
 check("other tools keep theirs", tool_description("Turns on a device.\nMore."), "Turns on a device.")
 
-finish_checks("home: home requests, first lines, quiet after and shortcuts ok")
+# Home Assistant down (restarting, its machine off): he still answers, without the home and saying so, rather
+# than "He could not reach his brain" for everything (found 2026-12-02 with Home Assistant stopped).
+async def home_away():
+    import os
+
+    from harness import free_port, scratch_data
+    from winston.core.brain import HOME_AWAY, Brain
+    scratch_data("winston-home-away-")
+    os.environ["T_HA_AWAY"] = "token"
+    cfg = WinstonConfig.model_validate({"llm": {"model": "x", "base_url": f"http://127.0.0.1:{free_port()}/v1"},
+                                        "providers": {"home_assistant": {"url": f"http://127.0.0.1:{free_port()}",
+                                                                         "token_env": "T_HA_AWAY"}}})
+    b = Brain(cfg, channel="text")
+    await b.start()
+    names = [t.name for t in b.tools.standard_tools]
+    return HOME_AWAY in b.llm._settings.system_instruction, any(n.startswith("Hass") for n in names)
+
+check("Home Assistant down: he starts without the home and knows it", asyncio.run(home_away()), (True, False))
+
+finish_checks("home: home requests, first lines, quiet after and shortcuts ok, Home Assistant down")

@@ -173,7 +173,9 @@ Context Protocol Server when it is off ([setup](setup.md#the-steps) has the whol
 A pasted token is checked before anything is saved (`POST /api/providers/home_assistant/check`, which
 uses the token for the check only and never keeps it): "Reachable: Home Assistant 2026.9.3" and "Token
 accepted", or "Token refused" or "Can't reach Home Assistant at this address". Until a token is saved
-he answers without the home, and his log says why.
+he answers without the home, and his log says why. So he does when Home Assistant cannot be reached as a
+conversation starts (restarting, its machine off): he still answers, and asked about the house says he
+cannot reach it now. The next conversation tries again.
 
 ### Connection
 
