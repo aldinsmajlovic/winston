@@ -32,6 +32,8 @@ import {
   planParts,
   useApplyNow,
   useHomeAssistant,
+  useRuns,
+  useStopRun,
   type EntityRow,
   type HAEntity,
   type HAExposure,
@@ -94,11 +96,14 @@ export function HomeAssistantSections({ page, back }: { page: SettingsState; bac
   const setUp = !!saved?.url && keys.byName.get(saved.token_env || 'HA_TOKEN')?.set !== false
   const savedOn = setUp && saved.enabled !== false
   const { exposure, registry, tools } = useHomeAssistant(savedOn)
-  // Say first, Stay quiet and Run at its name are for scripts and scenes (Run at its name: scripts only).
+  const runs = useRuns(savedOn)
+  const stop = useStopRun()
+  // Say first, Stay quiet and Run at its name are for scripts and scenes (Run at its name and what a stop puts
+  // back: scripts only).
   const editId = editing?.id ?? ''
   const entitySchema = useMemo(() => {
-    const runs = editId.startsWith('script.') || editId.startsWith('scene.')
-    const omit = [...(runs ? [] : ['say_first', 'quiet_after']), ...(editId.startsWith('script.') ? [] : ['shortcut'])]
+    const routine = editId.startsWith('script.') || editId.startsWith('scene.')
+    const omit = [...(routine ? [] : ['say_first', 'quiet_after']), ...(editId.startsWith('script.') ? [] : ['shortcut', 'restore'])]
     return prune(section(page.schema, [...HA, 'expose', 'item']), page.schema, { omit })
   }, [page.schema, editId])
   const inSetup = back === '/setup/home_assistant'
@@ -183,6 +188,12 @@ export function HomeAssistantSections({ page, back }: { page: SettingsState; bac
     if (choice === 'yes') apply.mutate({})
   }
   const missing = rows.filter((r) => r.badge === 'Not in Home Assistant').map(heardName)
+  // Scripts have no device or room, so nothing leads to them: until one is on the list, say how many there are.
+  const scriptsInHa = (registry.data?.groups ?? []).flatMap((g) => g.entities).filter((e) => e.domain === 'script')
+  const scriptsHint =
+    savedOn && scriptsInHa.length && !rows.some((r) => r.id.startsWith('script.'))
+      ? `Home Assistant has ${scriptsInHa.length === 1 ? 'one script' : `${scriptsInHa.length} scripts`}, such as ${scriptsInHa[0].friendly_name ?? scriptsInHa[0].entity_id}. Add the ones he may run from Add from Home Assistant, under Scripts and scenes.`
+      : null
 
   const setExpose = (expose: Record<string, ExposedEntity>) => ha && setHa({ ...ha, expose })
   const commit = () => {
@@ -280,6 +291,7 @@ export function HomeAssistantSections({ page, back }: { page: SettingsState; bac
                   Home Assistant does not match this list yet. Applying it {joinNames(pending)}.
                 </StatusLine>
               ) : null}
+              {scriptsHint ? <StatusLine tone="muted">{scriptsHint}</StatusLine> : null}
               {missing.length ? (
                 <StatusLine tone="warning">
                   {`${missing.length === 1 ? 'One device on the list is' : `${missing.length} devices on the list are`} not in Home Assistant: ${joinNames(missing)}.`}
@@ -295,6 +307,8 @@ export function HomeAssistantSections({ page, back }: { page: SettingsState; bac
                   groups={groups}
                   onEdit={(r) => setEditing({ id: r.id, original: r.id, value: { ...r.entry } })}
                   onRemove={(r) => void remove(r)}
+                  runs={runs.data}
+                  onStop={(r) => stop.mutate({ body: { which: r.id, by: 'web' } })}
                 />
               ) : (
                 <p className="text-sm text-muted-foreground">Nothing matches.</p>

@@ -24,7 +24,7 @@ from winston_sdk.manifest import refusal, tool_refusal
 
 from winston.config import resolve
 from winston.config.schema import WinstonConfig
-from winston.core import guard, memory
+from winston.core import guard, memory, runs
 from winston.core.common import log_event
 from winston.core.brain import chat_client, server_slot, thinking_body
 from winston.extension_host import accounts
@@ -247,6 +247,8 @@ class Services:
             raise Refused("a Home Assistant call from an extension names its entities (entity_id)")
         for e in entities:
             self._check_entity(ext_id, e)
+        if domain == "script" and service in ("turn_on", "turn_off") and op == "ha.call" and runs.KEEPER is not None:
+            return await self._script_run(ext_id, service, entities, data)
         if op == "ha.query" and not await self._response_only(c, domain, service):
             raise Refused(f"{domain}.{service} can change things; read permission covers only services "
                           "that just return data")
@@ -256,6 +258,22 @@ class Services:
         out = self._json(r)
         logger.info(f"extension {ext_id}: {domain}.{service} on {', '.join(entities)}")
         return out.get("service_response", out) if isinstance(out, dict) else out
+
+    async def _script_run(self, ext_id: str, service: str, entities: list[str], data: dict[str, Any]) -> list:
+        """An extension starting or stopping a script makes or ends a run (core/runs.py), as the brain's do: what
+        it touches is saved first, and a stop puts it back. A script with no run (started before Winston kept
+        them) is turned off all the same."""
+        by = f"extension:{ext_id}"
+        for e in entities:
+            if service == "turn_on":
+                text = await runs.KEEPER.start(e, data.get("variables") or {}, by)
+                if text.startswith("Error"):
+                    raise Failed(text.removeprefix("Error: "))
+            elif not (await runs.KEEPER.stop(e, by))["ok"]:
+                async with self._ha_client() as c:
+                    self._json(await c.post("/api/services/script/turn_off", json={"entity_id": e}))
+        logger.info(f"extension {ext_id}: script.{service} on {', '.join(entities)} (runs)")
+        return []
 
     async def _brain_tools(self, ext_id: str) -> dict[str, dict[str, Any]]:
         """The brain's tools from the other extensions and Home Assistant, by the names it sees."""
@@ -287,7 +305,7 @@ class Services:
         else:
             from winston.providers.home_assistant import HomeAssistant
             try:
-                result = await HomeAssistant(self.cfg).call_tool(name, args)
+                result = await HomeAssistant(self.cfg).call_tool(name, args, by=f"extension:{ext_id}")
             except Exception as e:                                      # noqa: BLE001  (said back as its error)
                 result = f"Error: {e or type(e).__name__}"
             ok = guard.result_ok(result)

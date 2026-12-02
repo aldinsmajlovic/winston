@@ -644,6 +644,13 @@ class ExposedEntity(Model):
                            description="Even twice in a row. Anything longer goes to the brain as usual.",
                            json_schema_extra=ui(help="For a script: saying just one of its names runs it without "
                                                      "asking the brain, the same every time."))
+    restore: str | None = Field(None, title="When he stops it, put back",
+                                description="Asked to stop a script (or when it is cut off or fails), he turns it off "
+                                            "and puts the house back this way.",
+                                json_schema_extra=ui(options="ha_restore", placeholder="What it changed, as it was before",
+                                                     help="By default, the lights and switches it changes, as they were "
+                                                          "just before he started it. Or a scene, or a script that "
+                                                          "undoes it, or nothing."))
 
 
 class VerifyConfig(Model):

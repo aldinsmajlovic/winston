@@ -1,5 +1,7 @@
 import {
   AudioLines,
+  Ban,
+  History,
   Bell,
   AudioWaveform,
   Blinds,
@@ -98,6 +100,9 @@ const kinds: Record<string, LucideIcon> = {
   // where a nudge can go (speak_up.phone)
   phone: Smartphone,
   notify: Bell,
+  // What a stopped script puts back (ha_restore)
+  history: History,
+  ban: Ban,
   // Home Assistant domains
   light: Lightbulb,
   switch: ToggleRight,

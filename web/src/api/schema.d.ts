@@ -328,6 +328,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/scripts/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Home Assistant scripts running now and the last ones that ran, newest first */
+        get: operations["listing_api_scripts_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scripts/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run an exposed script as a run: what touches is saved first; answers as its tool does */
+        post: operations["start_api_scripts_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scripts/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop a running script by its name (the newest without one) and put the house back */
+        post: operations["stop_api_scripts_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scripts/free": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop the runs holding any of these entities, before an action on them */
+        post: operations["free_api_scripts_free_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -1450,7 +1518,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Live choices for a dropdown: control_hosts, sounds, stt_models, hint_words, memory_topics, extension_tools, extension_choices, llm_models, voices, tts_models, ha_entities, ha_domains, ha_notify, ha_areas, discord_users */
+        /** Live choices for a dropdown: control_hosts, sounds, stt_models, hint_words, memory_topics, extension_tools, extension_choices, llm_models, voices, tts_models, ha_entities, ha_restore, ha_domains, ha_notify, ha_areas, discord_users */
         get: operations["get_options_api_options__name__get"];
         put?: never;
         post?: never;
@@ -1734,6 +1802,21 @@ export interface components {
             /** Approve */
             approve: boolean;
         };
+        /** Body_free_api_scripts_free_post */
+        Body_free_api_scripts_free_post: {
+            /** Entities */
+            entities: string[];
+            /**
+             * By
+             * @default api
+             */
+            by?: string;
+            /**
+             * Ha
+             * @description The caller's Home Assistant address: refused (409) when it is not this one's
+             */
+            ha?: string | null;
+        };
         /** Body_mentions_api_nudges_mentions_post */
         Body_mentions_api_nudges_mentions_post: {
             /**
@@ -1741,6 +1824,40 @@ export interface components {
              * @default
              */
             text?: string;
+        };
+        /** Body_start_api_scripts_start_post */
+        Body_start_api_scripts_start_post: {
+            /** Script */
+            script: string;
+            /** Args */
+            args?: {
+                [key: string]: unknown;
+            };
+            /**
+             * By
+             * @default api
+             */
+            by?: string;
+            /**
+             * Ha
+             * @description The caller's Home Assistant address: refused (409) when it is not this one's
+             */
+            ha?: string | null;
+        };
+        /** Body_stop_api_scripts_stop_post */
+        Body_stop_api_scripts_stop_post: {
+            /** Which */
+            which?: string | null;
+            /**
+             * By
+             * @default api
+             */
+            by?: string;
+            /**
+             * Ha
+             * @description The caller's Home Assistant address: refused (409) when it is not this one's
+             */
+            ha?: string | null;
         };
         /** BoxFlash */
         BoxFlash: {
@@ -2442,6 +2559,11 @@ export interface components {
              * @default false
              */
             shortcut?: boolean;
+            /**
+             * When he stops it, put back
+             * @description Asked to stop a script (or when it is cut off or fails), he turns it off and puts the house back this way.
+             */
+            restore?: string | null;
         };
         /** ExposurePlan */
         ExposurePlan: {
@@ -2455,6 +2577,11 @@ export interface components {
              * @default []
              */
             unexpose?: string[];
+            /**
+             * Unexpose Unlisted
+             * @default []
+             */
+            unexpose_unlisted?: string[];
             /**
              * Aliases Add
              * @default {}
@@ -2757,6 +2884,11 @@ export interface components {
             /** Index */
             index: number;
         };
+        /** Freed */
+        Freed: {
+            /** Stopped */
+            stopped: string[];
+        };
         /** GpuStatus */
         GpuStatus: {
             /** Name */
@@ -2823,6 +2955,11 @@ export interface components {
             name: string | null;
             /** Entities */
             entities: components["schemas"]["HAEntity"][];
+            /**
+             * Scripts
+             * @default false
+             */
+            scripts?: boolean;
         };
         /** HADiscovered */
         HADiscovered: {
@@ -4035,6 +4172,37 @@ export interface components {
              */
             since?: number | null;
         };
+        /**
+         * RunView
+         * @description A run as the page shows it.
+         */
+        RunView: {
+            /** Id */
+            id: string;
+            /** Script */
+            script: string;
+            /** Name */
+            name: string;
+            /** By */
+            by: string;
+            /** Started */
+            started: number;
+            /** Holds */
+            holds: string[];
+            /** Ended */
+            ended?: number | null;
+            /** How */
+            how?: string | null;
+            /** Error */
+            error?: string | null;
+            /** Put Back */
+            put_back?: string | null;
+            /**
+             * Can Put Back
+             * @description Something was saved before it started, so a stop can put it back
+             */
+            can_put_back: boolean;
+        };
         /** STTConfig */
         STTConfig: {
             /**
@@ -4452,6 +4620,11 @@ export interface components {
              */
             room?: string | null;
         };
+        /** Started */
+        Started: {
+            /** Text */
+            text: string;
+        };
         /** Status */
         Status: {
             /** Version */
@@ -4477,6 +4650,13 @@ export interface components {
              * @default false
              */
             talking?: boolean;
+        };
+        /** Stopped */
+        Stopped: {
+            /** Ok */
+            ok: boolean;
+            /** Text */
+            text: string;
         };
         /** SyncRequest */
         SyncRequest: {
@@ -5787,6 +5967,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Held"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listing_api_scripts_runs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunView"][];
+                };
+            };
+        };
+    };
+    start_api_scripts_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Body_start_api_scripts_start_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Started"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_api_scripts_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Body_stop_api_scripts_stop_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Stopped"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    free_api_scripts_free_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Body_free_api_scripts_free_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Freed"];
                 };
             };
             /** @description Validation Error */

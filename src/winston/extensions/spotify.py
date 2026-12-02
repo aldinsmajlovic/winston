@@ -406,17 +406,13 @@ async def start_party_lights(ctx, party: dict) -> None:
 
 
 async def end_party(ctx) -> None:
-    """Ends the running party: its light script stops and its restore scene puts the room back. Before
+    """Ends the running party: its light script stops, and Winston puts the room back as it was before the
+    script started (a script run, docs/home-assistant.md; the script's "When he stops it" setting). Before
     anything else plays (another party, a song), so two light shows never fight over the same lamps."""
     if state.party is None:
         return
     party, state.party = state.party, None
     await run_lights(ctx, "turn_off", party.get("lights"))
-    if party.get("restore"):
-        try:
-            await ctx.ha.call("scene", "turn_on", target={"entity_id": party["restore"]})
-        except Exception as e:                                          # noqa: BLE001
-            ctx.log.warning(f"party restore failed: {e}")
 
 
 PLAYED = "played.jsonl"      # what played, a line a song, in its folder: "what was the song before this?"
@@ -1511,7 +1507,8 @@ async def party(ctx, what: str, lights: str | None = None, restore: str | None =
     Args:
         what: A Spotify URI ("spotify:track:...") to play exactly, or what to play, as said.
         lights: A Home Assistant light script (entity_id) to run the moment the music starts.
-        restore: A Home Assistant scene (entity_id) to turn on when the music stops.
+        restore: Not used: stopping the light script puts back what it changed, or what its "When he stops it"
+            setting on the Home Assistant page says. Accepted so shortcuts that still pass it keep working.
         volume: 0 to 100, set before it starts.
         delay: Seconds to wait after the receiver starts a track before the lights run, so they land on
             the sound the box actually plays, not the receiver's head start (the relay's ~2 s lead plus
@@ -1528,7 +1525,7 @@ async def party(ctx, what: str, lights: str | None = None, restore: str | None =
     if volume is not None:
         await call(ctx, "POST", "/player/volume", volume=max(0, min(100, volume)))
     await end_party(ctx)                # a party already going stops and puts the room back first
-    state.pending = {"lights": lights, "restore": restore, "delay": max(0.0, delay),   # fired on "playing"
+    state.pending = {"lights": lights, "delay": max(0.0, delay),                       # fired on "playing"
                      "track": uri if uri.startswith("spotify:track:") else None}
     await call(ctx, "POST", "/player/play", uri=uri)
     return f"Starting {desc}."

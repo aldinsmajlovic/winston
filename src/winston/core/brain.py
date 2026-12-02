@@ -52,6 +52,8 @@ from winston.core.tools.clone_hint import make_clone_hint_tool
 from winston.engines import brain_health
 from winston.core.tools.diary import make_diary_tool
 from winston.core.tools.lockdown import make_lockdown_tool
+from winston.core.tools.scripts import make_stop_tool
+from winston.core import runs
 from winston.core.tools.messaging import make_send_message_tool
 from winston.extension_host import client as extension_tools
 from winston.extension_host import texts as extension_texts
@@ -83,7 +85,9 @@ class Clock(FrameProcessor):
     stays in the history, so the cached prefix does not change either. In a room the stamp names it
     ("[06:22, room: Main Room]"), so "the lights" means that room's (core/rooms.py). What extensions say is
     going on now follows ("[06:22; spotify: playing Oh Dove by Men I Trust]"): in a new conversation "who is
-    this?" got "It's me, sir. Winston." 2 of 2 times, as nothing told him music was playing."""
+    this?" got "It's me, sir. Winston." 2 of 2 times, as nothing told him music was playing. So do the Home
+    Assistant scripts running now ("; running: Hallway rainbow (Hallway taklampa) since 21:02", core/runs.py),
+    so "is the rainbow on?" and "stop that" have their answer, and the tools and prompt stay the same."""
 
     def __init__(self, room: str | None = None, cfg: WinstonConfig | None = None):
         super().__init__()
@@ -98,6 +102,8 @@ class Clock(FrameProcessor):
             if (isinstance(last, dict) and last.get("role") == "user" and isinstance(last.get("content"), str)
                     and not _STAMP.match(last["content"])):
                 going = "".join(f"; {ext}: {text}" for ext, text in (extension_texts.ongoing(self._cfg) if self._cfg else []))
+                if self._cfg and self._cfg.providers.ha is not None and (running := runs.stamp_text()):
+                    going += f"; running: {running}"
                 last["content"] = f"[{datetime.now():%H:%M}{self._suffix}{going}] {last['content']}"
         await self.push_frame(frame, direction)
 
@@ -275,6 +281,8 @@ _HOME_VERBS = re.compile(r"\b(?:turn(?!\s+(?:up|down)\b)|switch|dim|dimmer|brigh
 HOME_LINES = ("One moment.", "Let me see to that.", "Certainly, one moment.", "Let me look at that.")
 # Said when a conversation has outgrown the model's context and starts afresh from the newest request.
 AFRESH_LINE = "That conversation had grown too long, so I've started a fresh one."
+# Tokens kept free besides the reply's cap: the next request adds the newest message and any tool results.
+CONTEXT_MARGIN = 1024
 # The reply cap whenever he thinks, since the thinking counts against it: on the box "Can you turn on the lights
 # in uh the living room?" spent all of max_tokens (512) thinking and said nothing after the line, and on the
 # Talk page (2026-10-12) three typed questions did the same and got no reply at all.
@@ -478,6 +486,7 @@ class WinstonLLM(OpenAILLMService):
         self._no_tools = False                  # this request has called enough: words now
         self._failed: dict[tuple[str, str], str] = {}   # (tool, arguments) that failed in this request: error
         self._failed_in = -1                    # which request: newest_said of its messages
+        self._used = 0                          # tokens the last request and its reply took, as the server counted
         # Set by Brain: its config, and whether its conversation is guarded and where it is (core/lockdown).
         self.cfg: WinstonConfig | None = None
         self.guarded, self.place = False, ""
@@ -640,16 +649,43 @@ class WinstonLLM(OpenAILLMService):
         return stream
 
     async def _ask(self, context: LLMContext):
+        # No room left for the reply: start afresh before asking. A request that fits only just is not refused,
+        # it is answered with nothing: on 2026-12-02 at the box a request of 16,383 tokens in a 16,384 context came
+        # back empty ("truncated" in llama.cpp's log), and only the request after it was refused and started over.
+        # Only for a brain he runs, whose context is llm.context; a hosted one's is its own.
+        own = self._cfg is not None and self._cfg.llm.provider != "anthropic" and bool(
+            (e := self._cfg.engine_at("llm")) and e.enabled)
+        cap = THINK_TOKENS if self._think else (self._cfg.llm.sampling.max_tokens if self._cfg else 0)
+        if own and self._used and self._used + cap + CONTEXT_MARGIN > self._cfg.llm.context \
+                and await start_over(context):
+            logger.warning(f"the conversation is near the model's context ({self._used} of {self._cfg.llm.context} "
+                           f"tokens used); a new one from the newest request")
+            await self._afresh()
         try:
-            return await super().get_chat_completions(context)
+            return self._counted(await super().get_chat_completions(context))
         except (BadRequestError, anthropic.BadRequestError) as e:
             # llama.cpp and vLLM say the context is exceeded; Claude that the prompt is too long.
             if not ("exceed" in str(e) or "too long" in str(e)) or not await start_over(context):
                 raise
             logger.warning(f"the conversation outgrew the model's context; a new one from the newest request ({e})")
-            afresh = await lines.say(self._cfg, AFRESH_LINE, wait=0) if self._cfg else AFRESH_LINE
-            await self.push_frame(TTSSpeakFrame(afresh, append_to_context=False))
-            return await super().get_chat_completions(context)
+            await self._afresh()
+            return self._counted(await super().get_chat_completions(context))
+
+    async def _afresh(self):
+        self._used = 0
+        afresh = await lines.say(self._cfg, AFRESH_LINE, wait=0) if self._cfg else AFRESH_LINE
+        await self.push_frame(TTSSpeakFrame(afresh, append_to_context=False))
+
+    async def _counted(self, stream):
+        """The reply as it streams, noting the tokens the server says the request and reply took."""
+        try:
+            async for chunk in stream:
+                if getattr(chunk, "usage", None):
+                    self._used = (chunk.usage.prompt_tokens or 0) + (chunk.usage.completion_tokens or 0)
+                yield chunk
+        finally:
+            if hasattr(stream, "close"):
+                await stream.close()
 
     def build_chat_completion_params(self, params_from_context) -> dict:
         params = super().build_chat_completion_params(params_from_context)
@@ -705,6 +741,48 @@ def build_llm(cfg: WinstonConfig, channel: str = "voice", house: str = "", slot:
     )
 
 
+class Targets:
+    """What a Home Assistant action's arguments point at among the exposed entities, read from the map of the house:
+    a name (Home Assistant's, the list's or an alias), else every exposed entity in the area named, of its domain
+    when one is given; a group stands for its members too. For script runs (Brain._runs_aware)."""
+
+    def __init__(self, cfg: WinstonConfig, snap):
+        ha = cfg.providers.ha
+        self.snap = snap
+        self.names: dict[str, str] = {}
+        self.areas: dict[str, set[str]] = {}
+        for eid, ent in (ha.expose if ha and snap else {}).items():
+            for n in (snap.display_name(eid), *entity_names(eid, ent), *snap.aliases(eid), eid):
+                if n:
+                    self.names.setdefault(key(n), eid)
+            if where := snap.area(eid)[1]:
+                self.areas.setdefault(key(where), set()).add(eid)
+
+    def _with_members(self, ids: set[str]) -> set[str]:
+        out, todo = set(), list(ids)
+        while todo:
+            e = todo.pop()
+            if e in out:
+                continue
+            out.add(e)
+            if not e.startswith("scene."):
+                todo += (self.snap.states.get(e) or {}).get("attributes", {}).get("entity_id") or []
+        return out
+
+    def of(self, args: dict) -> set[str]:
+        if self.snap is None:
+            return set()
+        name, area, domain = args.get("name"), args.get("area"), args.get("domain")
+        domains = set(domain if isinstance(domain, list) else [domain] if domain else [])
+        if isinstance(name, str) and name.strip():
+            found = {self.names[key(name)]} if key(name) in self.names else set()
+        elif isinstance(area, str) and area.strip():
+            found = {e for e in self.areas.get(key(area), set()) if not domains or e.split(".")[0] in domains}
+        else:
+            return set()
+        return self._with_members(found)
+
+
 class Brain:
     def __init__(self, cfg: WinstonConfig, channel: str = "voice", spoken: bool | None = None,
                  place: str | None = None, in_room: bool = False):
@@ -729,6 +807,7 @@ class Brain:
         # A spoken channel sets this to say a line (an extension tool's filler while it runs).
         self.on_slow: Callable[[str], Awaitable[None]] | None = None
         self.tools_signature: str | None = None     # the extension tools it started with (extension_host.client)
+        self._targets = Targets(cfg, None)
 
     async def start(self):
         self.slot = await server_slot(self.cfg, self.spoken)
@@ -765,6 +844,10 @@ class Brain:
                                                               t.handler)
                 if t.name.startswith("script__"):       # past a few seconds it runs on (HomeAssistant.call_tool)
                     rewrap(self.llm, t.name, lambda _mcp, name=t.name: self._script(name))
+            self._targets = Targets(self.cfg, snap)
+            for t in self.tools.standard_tools:
+                if guard.tool_tier(t.name) == guard.ACT and {"name", "area"} & set(t.properties or {}):
+                    rewrap(self.llm, t.name, lambda original, name=t.name: self._runs_aware(name, original))
             if checked := self.verifier.wrap(self.llm, [t.name for t in self.tools.standard_tools]):
                 logger.info(f"state check after {checked}, up to {self.verifier.wait_secs:g} s")
             self._scope_by_name()
@@ -773,7 +856,8 @@ class Brain:
         extension_names = await extension_tools.register(self, self.channel)
         # His own after Home Assistant's and the extensions', so each replaces an outside tool of its name (add_tool).
         for local in (*make_memory_tools(self.cfg), make_send_message_tool(self.cfg), make_start_over_tool(),
-                      make_diary_tool(self.cfg), make_lockdown_tool(self.cfg, self.place)):
+                      make_diary_tool(self.cfg), make_lockdown_tool(self.cfg, self.place),
+                      make_stop_tool(self.cfg, self.place) if self._mcp else None):
             if local:
                 self.add_tool(*local)
         if self.channel != "voice":                 # the voice channel adds the real one
@@ -814,13 +898,37 @@ class Brain:
             await original(params)
         return handler
 
+    def _runs_aware(self, name: str, original):
+        """A Home Assistant action that names or places its targets, aware of script runs (core/runs.py): turning on
+        or off a script by its name ("turn on rainbow mode", "turn it off") starts or stops it as a run, so a stop
+        puts the house back; an action on something a running script holds stops that script first, so "turn off
+        the hallway light" mid-show is not undone by its next beat. On 2026-12-02 at the box, "Deactivated." went
+        to HassTurnOff on the rainbow script, which stopped it mid-flash and left the lamp green."""
+        async def handler(params):
+            args = params.arguments if isinstance(params.arguments, dict) else {}
+            found = self._targets.of(args)
+            scripts = [e for e in found if e.startswith("script.")]
+            on, off = name.endswith("__HassTurnOn"), name.endswith("__HassTurnOff")
+            if scripts and (on or off) and len(scripts) == len(found) == 1:
+                if on:
+                    await params.result_callback(await runs.start(self.cfg, scripts[0], {}, self.place))
+                else:
+                    got = await runs.stop(self.cfg, scripts[0], self.place)
+                    await params.result_callback({"stopped": got["text"]} if got["ok"] else {"error": got["text"]})
+                return
+            if found and (stopped := await runs.free(self.cfg, sorted(found), self.place)):
+                logger.info(f"{name}: stopped {', '.join(stopped)} first, which held what it changes")
+            await original(params)
+        return handler
+
     def _script(self, name: str):
         """A Home Assistant script's tool, run by HomeAssistant.call_tool instead of the MCP session, which
         would hold the turn until the script ends and cancel it when the call is cut off."""
         from winston.providers.home_assistant import HomeAssistant
 
         async def handler(params):
-            await params.result_callback(await HomeAssistant(self.cfg).call_tool(name, dict(params.arguments or {})))
+            await params.result_callback(await HomeAssistant(self.cfg).call_tool(name, dict(params.arguments or {}),
+                                                                                 by=self.place))
         return handler
 
     def add_tool(self, schema, handler):

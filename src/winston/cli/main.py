@@ -438,9 +438,11 @@ def ha_ping():
 
 
 @ha_app.command("expose")
-def ha_expose(list_only: bool = typer.Option(False, "--list", help="Show the plan and what is exposed, change nothing.")):
+def ha_expose(list_only: bool = typer.Option(False, "--list", help="Show the plan and what is exposed, change nothing."),
+              yes: bool = typer.Option(False, "--yes", "-y", help="Un-expose what is not on the list without asking.")):
     """Make Home Assistant's Assist exposure match the list in config (Save on the page does the same).
-    Adds aliases, never renames; aliases are removed only by a save that drops them."""
+    Adds aliases, never renames; aliases are removed only by a save that drops them. Asks first when that
+    un-exposes something, which another Winston or Home Assistant itself may have exposed."""
     from winston.providers.home_assistant import HomeAssistant
 
     ha = HomeAssistant(load())
@@ -468,6 +470,11 @@ def ha_expose(list_only: bool = typer.Option(False, "--list", help="Show the pla
             for eid in sorted(snap.exposed or ()):
                 print("  ", eid)
             return 0
+        if p.unexpose and not yes and not typer.confirm(
+                f"Un-expose {len(p.unexpose)} not on this list? Another Winston, or Home Assistant itself, may have "
+                f"exposed them, and its own Assist loses them too"):
+            print("nothing changed")
+            return 1
         r = await ha.apply()
         if r.error:
             print("not applied:", r.error)

@@ -212,7 +212,7 @@ async def stamp():
     try:
         (folder / "spotify").mkdir()
         (folder / "spotify" / "ongoing.txt").write_text("playing  Oh Dove [live]\nby Men I Trust")
-        cfg = SimpleNamespace(extensions={"spotify": SimpleNamespace(enabled=True), "off": SimpleNamespace(enabled=False)})
+        cfg = SimpleNamespace(providers=SimpleNamespace(ha=None), extensions={"spotify": SimpleNamespace(enabled=True), "off": SimpleNamespace(enabled=False)})
         check("an extension's line, without brackets or breaks", texts.ongoing(cfg),
               [("spotify", "playing Oh Dove (live) by Men I Trust")])
         out.clear()

@@ -833,6 +833,14 @@ async def _ha_entities(cfg: WinstonConfig, params: dict) -> Options:
     return Options(name="ha_entities", choices=choices, source=url)
 
 
+async def _ha_restore(cfg: WinstonConfig, params: dict) -> Options:
+    """What a stopped script puts back (ExposedEntity.restore): what it touched, nothing, or a scene or a script."""
+    fixed = [Choice(value="touched", label="What it changed, as it was before", icon="history"),
+             Choice(value="none", label="Nothing", icon="ban")]
+    got = await _ha_entities(cfg, {**params, "domain": "scene,script"})
+    return Options(name="ha_restore", choices=fixed + got.choices, source=got.source, ok=got.ok)
+
+
 def _ha_slug(name: str) -> str:
     """Home Assistant's slugify: "Galaxy S24" is "galaxy_s24", as in the companion app's notify service."""
     return re.sub(r"[^a-z0-9]+", "_", ascii_letters(name).lower()).strip("_")
@@ -999,7 +1007,7 @@ PROVIDERS = {
     "hint_words": _hint_words, "memory_topics": _memory_topics, "extension_tools": _extension_tools,
     "extension_choices": _extension_choices,
     "llm_models": _llm_models, "voices": _voices, "tts_models": _tts_models,
-    "ha_entities": _ha_entities, "ha_domains": _ha_domains, "ha_notify": _ha_notify, "ha_areas": _ha_areas, "discord_users": _discord_users,
+    "ha_entities": _ha_entities, "ha_restore": _ha_restore, "ha_domains": _ha_domains, "ha_notify": _ha_notify, "ha_areas": _ha_areas, "discord_users": _discord_users,
 }
 
 

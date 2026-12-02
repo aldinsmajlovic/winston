@@ -159,6 +159,7 @@ _VERBS = {
     "send_message": ("Messaging {t}", "Messaged {t}", "Couldn't message {t}"),
     "mark_mistake": ("Marking a mistake", "Marked a mistake", "Couldn't mark that"),
     "start_over": ("Starting over", "Started a new conversation", "Couldn't start over"),
+    "stop_running": ("Stopping {t}", "Stopped {t}", "Couldn't stop {t}"),
 }
 PLURAL = {"switch": "switches"}                 # an area's devices of a domain: "Kitchen switches"
 
@@ -235,6 +236,10 @@ def tool_label(name: str, args: dict | None, status: str, still_running: bool = 
     if not args.get("name") and args.get("area") and args.get("domain"):
         domain = args["domain"][0] if isinstance(args["domain"], list) else args["domain"]
         target = f"{args['area']} {PLURAL.get(domain, domain.replace('_', ' ') + 's')}"
+    if base == "stop_running" and not target:
+        target = "the newest script"
+    if status == "ok" and still_running:            # "turn on rainbow mode": a script started through Assist's intent
+        return f"Started {target or 'it'}, still running"
     if (forms := _VERBS.get(base.lower())) is None:
         label = ha_tool_label(base)
         if status == "error":

@@ -2,8 +2,9 @@ import { KindIcon } from '@/components/kind-icon'
 import { RowMenu } from '@/components/row-menu'
 import { DataTable, type Column } from '@/components/templates/list-page'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { useRegion } from '@/hooks/use-region'
-import { haName, heardName, otherNames, type EntityRow, type Group, type HAEntity } from '@/hooks/use-home-assistant'
+import { haName, heardName, otherNames, type EntityRow, type Group, type HAEntity, type RunView } from '@/hooks/use-home-assistant'
 
 function Names({ own, ha }: { own: string[]; ha: string[] }) {
   return (
@@ -22,9 +23,23 @@ function Names({ own, ha }: { own: string[]; ha: string[] }) {
   )
 }
 
-function State({ ha }: { ha: HAEntity }) {
-  const { date } = useRegion()
+/** A script's state is its run, when Winston knows one: running since when, with Stop; or how the last one
+ * failed. Otherwise when it last ran, as for a button or a scene. */
+function State({ ha, run, onStop }: { ha: HAEntity; run?: RunView; onStop?: () => void }) {
+  const { date, when } = useRegion()
   if (ha.state === 'unavailable') return <span className="text-destructive">Unavailable</span>
+  if (run && run.ended == null)
+    return (
+      <div className="flex flex-col items-start gap-1">
+        <span>Running since {when(run.started)}</span>
+        {onStop ? (
+          <Button variant="outline" size="xs" onClick={onStop} title={run.can_put_back ? 'Stops it and puts back what it changed' : 'Stops it'}>
+            Stop
+          </Button>
+        ) : null}
+      </div>
+    )
+  if (run?.how === 'failed') return <span className="text-destructive">Failed at {when(run.ended ?? run.started)}: {run.error}</span>
   if (ha.last_run) return <span className="text-muted-foreground">Last run {date(new Date(ha.last_run))}</span>
   return <span className="text-muted-foreground">{ha.state_text ?? ha.state}</span>
 }
@@ -33,11 +48,16 @@ type Props = {
   groups: Group[]
   onEdit: (row: EntityRow) => void
   onRemove: (row: EntityRow) => void
+  /** Scripts' runs, newest first (useRuns): a script's row shows its newest. */
+  runs?: RunView[]
+  onStop?: (row: EntityRow) => void
 }
 
 /** One table per room: the name he hears over Home Assistant's own, the other names (the list's solid,
  * Home Assistant's outlined), the state, and a word only when Home Assistant does not have it as listed. */
-export function HAEntityTables({ groups, onEdit, onRemove }: Props) {
+export function HAEntityTables({ groups, onEdit, onRemove, runs, onStop }: Props) {
+  const newest = new Map<string, RunView>()
+  for (const r of runs ?? []) if (!newest.has(r.script)) newest.set(r.script, r)
   const columns: Column<EntityRow>[] = [
     {
       key: 'name',
@@ -77,7 +97,8 @@ export function HAEntityTables({ groups, onEdit, onRemove }: Props) {
       key: 'state',
       title: 'State',
       className: 'w-28 whitespace-normal max-sm:pl-6',
-      render: (r) => (r.ha?.in_ha ? <State ha={r.ha} /> : null),
+      render: (r) =>
+        r.ha?.in_ha ? <State ha={r.ha} run={newest.get(r.id)} onStop={onStop ? () => onStop(r) : undefined} /> : null,
     },
   ]
   return (
@@ -93,6 +114,9 @@ export function HAEntityTables({ groups, onEdit, onRemove }: Props) {
               <RowMenu
                 name={heardName(r)}
                 items={[
+                  ...(onStop && newest.get(r.id)?.ended == null && newest.has(r.id)
+                    ? [{ label: 'Stop and put back', onSelect: () => onStop(r) }]
+                    : []),
                   { label: 'Edit', onSelect: () => onEdit(r) },
                   { label: 'Remove', onSelect: () => onRemove(r), destructive: true },
                 ]}

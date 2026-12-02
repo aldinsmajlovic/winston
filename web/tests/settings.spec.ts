@@ -789,8 +789,11 @@ test('the Home Assistant page shows the list by room and saves aliases only', as
 
   const header = page.locator('header')
   await header.getByRole('button', { name: 'Save', exact: true }).click()
-  // The confirm says what the save changes in Home Assistant, from a dry run against it.
+  // What Home Assistant exposes and no list of his had is asked about first: another Winston may use it.
   const dialog = page.getByRole('alertdialog')
+  await expect(dialog.getByRole('heading', { name: /^Also stop exposing \d+ things in Home Assistant\?$/ })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Stop exposing' }).click()
+  // The confirm says what the save changes in Home Assistant, from a dry run against it.
   await expect(dialog.getByText(/^Home Assistant: exposes \d+/)).toBeVisible()
   await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText(/^Saved; .*exposed/)).toBeVisible()

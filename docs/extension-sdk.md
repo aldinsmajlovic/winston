@@ -308,7 +308,7 @@ whole conversation.
 | `ctx.http` | An `httpx.AsyncClient` for the declared hosts, 10 s timeout. It does not raise on 4xx or 5xx (check `status_code` or call `raise_for_status()`); an undeclared host raises `NotPermitted`. Each request is logged by method, host, path, status and time; never the query string, headers or body |
 | `ctx.ha.state(id)`, `.states(domain)`, `.history(id, since)` | `State(entity_id, state, attributes, last_changed)`, a list of them, or `None` |
 | `ctx.ha.query(domain, service, data=None, target=None)` | A response-only service's answer, as Home Assistant gives it (read) |
-| `ctx.ha.call(domain, service, data=None, target=None)` | Any service on permitted entities (act); returns its response or `None` |
+| `ctx.ha.call(domain, service, data=None, target=None)` | Any service on permitted entities (act); returns its response or `None`. `script.turn_on` and `script.turn_off` start and stop a [run](home-assistant.md#runs-what-is-running-stopping-it-putting-back): turning it off puts back what it changed |
 | `ctx.devices()` | `Device(id, name, manufacturer, model, model_id, sw_version, hw_version, area, service)` for every device Home Assistant knows (needs `devices`). `service` is true for what it lists as a service rather than hardware (an add-on, Home Assistant itself, a cloud account) |
 | `ctx.presence.home()`, `.since()` | `bool`, `datetime` |
 

@@ -10,7 +10,10 @@ auth/long_lived_access_token (a name once), and the MCP server's config flow for
 switches it on (`mcp_on`, off with --no-mcp). `admin` makes its user an administrator or not. And a Voice PE in
 its ESPHome integration, as far as Winston's wizard shares one (`add_box`): an entry with a key, reloading it, the
 key prompt Home Assistant opens when the box's key no longer matches (reauth_confirm), adding the box with its key,
-and the box's entities, available once its entry has the box's key.
+and the box's entities, available once its entry has the box's key. And scripts as Home Assistant runs them
+(`add_script`): each run a trace (`trace/list`, `trace/get`), what it touches (`search/related`), `script.turn_on`,
+`turn_off` and the script's own service (which answers when it ends, and is not stopped by a dropped call), its mode,
+the states it sets while it runs, `scene.apply`, and `subscribe_entities` for its state.
 
 Every write is recorded, so a test can check exactly what Winston sent (for example that it never sent
 a "name"). GET /fake/log returns the writes so far, in order.
@@ -21,6 +24,7 @@ await ha.fire(...))."""
 import argparse
 import asyncio
 import copy
+import time
 import json
 from datetime import datetime
 from urllib.parse import urlencode, urlsplit
@@ -186,6 +190,10 @@ class FakeHA:
         self.config_entries: list[dict] = []          # config_entries/get; a check adds an ESPHome box's own
         self.box: dict | None = None                  # a Voice PE: {mac, host, key, reachable}; add_box
         self.flows: dict[str, dict] = {}              # config flows in progress, by flow_id
+        self.scripts: dict[str, dict] = {}            # entity id -> how it runs (add_script)
+        self.traces: list[dict] = []                  # every script run, oldest first (trace/list)
+        self.entity_subs: dict[web.WebSocketResponse, dict[int, set[str]]] = {}
+        self.history: list[tuple[float, str, dict]] = []
 
     # ------------------------------------------------------------ REST
 
@@ -384,11 +392,18 @@ class FakeHA:
 
     async def get_services(self, request):
         await self._gate(request)
-        return web.json_response([{"domain": d, "services": s} for d, s in self.SERVICES.items()])
+        services = dict(self.SERVICES)
+        if self.scripts:
+            services["script"] = {**services.get("script", {}), "turn_on": {}, "turn_off": {},
+                                  **{s["uid"]: {"fields": s["fields"]} for s in self.scripts.values()}}
+            services["scene"] = {**services.get("scene", {}), "apply": {}, "turn_on": {}}
+        return web.json_response([{"domain": d, "services": s} for d, s in services.items()])
 
     async def call_service(self, request):
         await self._gate(request)
         domain, service = request.match_info["domain"], request.match_info["service"]
+        if self.scripts and domain in ("script", "scene"):
+            return await self._script_service(request, domain, service)
         if service not in self.SERVICES.get(domain, {}):
             return web.json_response({"message": f"Service {domain}.{service} not found."}, status=400)
         body = await request.json() if request.can_read_body else {}
@@ -404,11 +419,157 @@ class FakeHA:
             return web.json_response({"changed_states": [], "service_response": response})
         return web.json_response([self.states[e] for e in ([ids] if isinstance(ids, str) else ids) if e in self.states])
 
+    # ------------------------------------------------------------ scripts
+
+    def add_script(self, eid: str, name: str, *, seconds: float = 0, mode: str = "single", touches: dict | None = None,
+                   uid: str | None = None, fields: dict | None = None, fail: str | None = None,
+                   restores_itself: bool = True, calls: list[str] | None = None, exposed: bool = True,
+                   stale: bool = False, response: dict | None = None):
+        """A script: running `seconds`, setting `touches` ({entity: {"state": ..., attributes}}) as it starts and,
+        ending by itself, putting them back (`restores_itself`); failing with `fail` at the end; `calls` other
+        scripts (search/related lists their entities as theirs). `stale` leaves its state `on` after it is
+        stopped, as Home Assistant did on 2026-12-02."""
+        self.scripts[eid] = {"uid": uid or eid.split(".", 1)[1], "seconds": seconds, "mode": mode,
+                             "touches": touches or {}, "fields": fields or {}, "fail": fail, "stale": stale,
+                             "restores_itself": restores_itself, "calls": calls or [], "response": response or {}}
+        self.states[eid] = {"entity_id": eid, "state": "off", "last_changed": "2026-09-24T07:00:00+00:00",
+                            "attributes": {"friendly_name": name, "mode": mode, "current": 0, "last_triggered": None}}
+        self.registry[eid] = {"entity_id": eid, "id": f"reg_{eid}", "unique_id": self.scripts[eid]["uid"],
+                              "area_id": None, "platform": "script", "has_entity_name": False, "original_name": name,
+                              "name": None, "aliases": []}
+        if exposed:
+            self.exposed.add(eid)
+
     async def get_history(self, request):
+        """The recorder, only as far as scripts need it: each entity's last state recorded at or before end_time
+        (the states saved as a script started), else its state now."""
         await self._gate(request)
-        eid = request.query.get("filter_entity_id", "")
-        s = self.states.get(eid)
-        return web.json_response([[s]] if s else [])
+        try:
+            end = datetime.fromisoformat(request.query.get("end_time") or "").timestamp()
+        except ValueError:                              # no end: up to now (ctx.ha.history)
+            end = time.time()
+        out = []
+        for e in request.query.get("filter_entity_id", "").split(","):
+            seen = [st for ts, eid, st in self.history if eid == e and ts <= end + 1]
+            if seen or e in self.states:
+                out.append([seen[-1] if seen else self.states[e]])
+        return web.json_response(out)
+
+    def _by_uid(self, uid: str) -> str | None:
+        return next((e for e, s in self.scripts.items() if s["uid"] == uid), None)
+
+    def running(self, eid: str) -> list[dict]:
+        return [r for r in self.traces if r["eid"] == eid and r["state"] == "running"]
+
+    async def _set_script_state(self, eid: str) -> None:
+        n = len(self.running(eid))
+        st = self.states[eid]
+        if n or not self.scripts[eid]["stale"] or st["state"] == "off":
+            st["state"] = "on" if n else "off"
+        st["attributes"]["current"] = n
+        for ws, subs in list(self.entity_subs.items()):
+            for sub_id, ids in subs.items():
+                if eid in ids:
+                    await ws.send_json({"id": sub_id, "type": "event",
+                                        "event": {"c": {eid: {"+": {"s": st["state"]}}}}})
+
+    async def _start_script(self, eid: str, data: dict) -> dict:
+        """A run: its trace, its task. A `restart` script's running run is cut short first."""
+        s = self.scripts[eid]
+        if s["mode"] == "restart":
+            for r in self.running(eid):
+                r["task"].cancel()
+                try:
+                    await r["task"]
+                except asyncio.CancelledError:
+                    pass
+        run = {"eid": eid, "uid": s["uid"], "run_id": f"run{len(self.traces) + 1}", "state": "running",
+               "start": datetime.now().astimezone().isoformat(), "finish": None, "script_execution": None,
+               "last_step": "sequence/0", "done": None, "error": None, "data": data}
+        self.traces.append(run)
+        self.states[eid]["attributes"]["last_triggered"] = run["start"]
+        before = {e: copy.deepcopy(self.states[e]) for e in s["touches"] if e in self.states}
+        for e, st in before.items():                    # the recorder: what history says each was before the run
+            self.history.append((time.time() - 0.001, e, copy.deepcopy(st)))
+        for e, st in s["touches"].items():
+            self.states[e] = {"entity_id": e, "state": st["state"], "last_changed": run["start"],
+                              "attributes": {**(self.states.get(e) or {}).get("attributes", {}),
+                                             **{k: v for k, v in st.items() if k != "state"}}}
+
+        async def go():
+            try:
+                await asyncio.sleep(s["seconds"])
+                if s["fail"]:
+                    # as Home Assistant 2026.11 records a stop with an error: "aborted" on the list, no error
+                    # there; the reason only on the last step
+                    run.update(script_execution="aborted", error=s["fail"], last_step="sequence/1", done=None)
+                else:
+                    if s["restores_itself"]:
+                        self.states.update(before)
+                    run.update(script_execution="finished", last_step="sequence/2", done=True)
+            except asyncio.CancelledError:   # turned off: Home Assistant calls it finished, at a delay not done
+                run.update(script_execution="finished", last_step="sequence/1", done=False)
+            finally:
+                run.update(state="stopped", finish=datetime.now().astimezone().isoformat())
+                await self._set_script_state(eid)
+        run["task"] = asyncio.ensure_future(go())
+        await self._set_script_state(eid)
+        return run
+
+    async def _script_service(self, request, domain: str, service: str):
+        body = await request.json() if request.can_read_body else {}
+        self.writes.append({"type": f"service/{domain}.{service}", **body})
+        ids = body.get("entity_id") or []
+        ids = [ids] if isinstance(ids, str) else ids
+        if domain == "scene" and service == "apply":
+            for e, st in (body.get("entities") or {}).items():
+                st = st if isinstance(st, dict) else {"state": st}
+                self.states[e] = {"entity_id": e, "state": st["state"], "last_changed": "2026-09-24T07:10:00+00:00",
+                                  "attributes": {k: v for k, v in st.items() if k != "state"}}
+            return web.json_response([])
+        if domain == "scene" and service == "turn_on":
+            for e in ids:
+                for m, st in ((self.states.get(e) or {}).get("attributes", {}).get("entities") or {}).items():
+                    self.states[m] = {**self.states.get(m, {"entity_id": m, "attributes": {}}), "state": st}
+            return web.json_response([])
+        if service == "turn_on":
+            for e in ids:
+                if e in self.scripts and not (self.scripts[e]["mode"] == "single" and self.running(e)):
+                    await self._start_script(e, body.get("variables") or {})
+            return web.json_response([])
+        if service == "turn_off":
+            for e in ids:
+                for r in self.running(e):
+                    r["task"].cancel()
+                    try:
+                        await r["task"]
+                    except asyncio.CancelledError:
+                        pass
+            return web.json_response([])
+        eid = self._by_uid(service)
+        if eid is None:
+            return web.json_response({"message": f"Service script.{service} not found."}, status=400)
+        if self.scripts[eid]["mode"] == "single" and self.running(eid):
+            return web.json_response({"changed_states": [], "service_response": None})    # HA logs "Already running"
+        run = await self._start_script(eid, body)
+        await asyncio.shield(run["task"])                       # a dropped call does not stop it
+        if run["error"]:                                        # as his Home Assistant 2026.11.3 answers a stop with
+            return web.json_response({"changed_states": [], "service_response": {}})  # an error: as if it worked
+        return web.json_response({"changed_states": [], "service_response": self.scripts[eid]["response"]})
+
+    def _summary(self, r: dict) -> dict:
+        return {"run_id": r["run_id"], "domain": "script", "item_id": r["uid"], "state": r["state"],
+                "script_execution": r["script_execution"], "last_step": r["last_step"],
+                "timestamp": {"start": r["start"], "finish": r["finish"]}}
+
+    def _related(self, kind: str, item: str) -> dict:
+        if kind == "script" and item in self.scripts:
+            s = self.scripts[item]
+            return {"entity": sorted(s["touches"]), **({"script": s["calls"]} if s["calls"] else {})}
+        if kind == "area":
+            return {"entity": sorted(e for e, r in self.registry.items() if (r.get("area_id") or
+                    next((d["area_id"] for d in self.devices if d["id"] == r.get("device_id")), None)) == item)}
+        return {}
 
     # ------------------------------------------------------------ websocket
 
@@ -472,6 +633,20 @@ class FakeHA:
             return {"entity_entry": self._entry(eid)}
         if t == "subscribe_events":
             return None
+        if t == "trace/list" and msg.get("domain") == "script":
+            return [self._summary(r) for r in self.traces if msg.get("item_id") in (None, r["uid"])]
+        if t == "trace/get":
+            r = next((r for r in self.traces if r["run_id"] == msg["run_id"]), None)
+            if r is None:
+                raise LookupError("The trace could not be found")
+            step = {"path": r["last_step"], "timestamp": r["start"]}
+            if r["done"] is not None:
+                step["result"] = {"delay": 1, "done": r["done"]}
+            if r["error"]:
+                step.update(error=r["error"], result={"stop": r["error"], "error": True})
+            return {**self._summary(r), "trace": {r["last_step"]: [step]}}
+        if t == "search/related":
+            return self._related(msg["item_type"], msg["item_id"])
         if t == "get_config":
             return {"version": VERSION}
         if t == "auth/current_user":
@@ -511,6 +686,7 @@ class FakeHA:
             await self._serve(ws)
         finally:
             self.subscribers.pop(ws, None)
+            self.entity_subs.pop(ws, None)
         return ws
 
     async def _serve(self, ws):
@@ -520,6 +696,12 @@ class FakeHA:
             msg = json.loads(m.data)
             if msg.get("type") == "subscribe_events":
                 self.subscribers[ws][msg["id"]] = msg.get("event_type") or "*"
+            if msg.get("type") == "subscribe_entities":
+                self.entity_subs.setdefault(ws, {})[msg["id"]] = set(msg.get("entity_ids") or [])
+                await ws.send_json({"id": msg["id"], "type": "result", "success": True, "result": None})
+                await ws.send_json({"id": msg["id"], "type": "event", "event": {"a": {
+                    e: {"s": self.states[e]["state"]} for e in msg.get("entity_ids") or [] if e in self.states}}})
+                continue
             out = {"id": msg.get("id"), "type": "result"}
             try:
                 out |= {"success": True, "result": self._command(msg)}
@@ -551,6 +733,8 @@ class FakeHA:
     def _tools(self) -> list[dict]:
         domains = {eid.split(".")[0] for eid in self.exposed}
         tools = TOOLS_ALWAYS + [t for d, ts in TOOLS_BY_DOMAIN.items() if d in domains for t in ts]
+        tools += [(f"script__{e.split('.', 1)[1]}", self.states[e]["attributes"]["friendly_name"])
+                  for e in sorted(self.scripts) if e in self.exposed]
         return [{"name": n, "description": d, "inputSchema": INTENT_ARGS if "__Hass" in n else
                  {"type": "object", "properties": {}}} for n, d in tools]
 

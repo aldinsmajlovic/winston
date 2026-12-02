@@ -29,7 +29,8 @@ In a guarded conversation (below), while it is on:
   may read his memory waits for your phone like an action.
 - **His own tools that change your data or reach people are refused**: `remember`, `forget`,
   `send_message`, `clone_voice`, `use_voice`, `follow_up` and `get_diary` answer "Not available right
-  now. Nothing has happened." `start_over`, `mark_mistake` and `lockdown` run. A Home Assistant script
+  now. Nothing has happened." `start_over`, `mark_mistake`, `lockdown` and `stop_running` (it only puts the house back as it was) run.
+  A Home Assistant script
   or extension tool named like one of his own is not offered, and the log names it: rename it.
 - **He volunteers nothing.** A message he would say on the speakers goes to your phone instead, and
   what he would mention in the next conversation waits until lockdown is off.

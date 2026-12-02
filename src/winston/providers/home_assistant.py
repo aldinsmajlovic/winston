@@ -10,7 +10,6 @@ earlier config listed it and the new one does not, so aliases a person added in 
 An entity id Home Assistant does not know is skipped and reported, never an error for the rest."""
 import asyncio
 import copy
-import json
 import os
 import re
 import textwrap
@@ -132,6 +131,8 @@ def wanted_aliases(ent: ExposedEntity | None, ha_name: str | None) -> list[str]:
 class ExposurePlan(BaseModel):
     expose: list[str] = []                          # to expose to Assist (not exposed now)
     unexpose: list[str] = []                        # exposed now, not on the list or in a listed domain
+    unexpose_unlisted: list[str] = []               # of those, the ones the list before did not have either: exposed
+                                                    # by another Winston or in Home Assistant, so a save asks first
     aliases_add: dict[str, list[str]] = {}
     aliases_remove: dict[str, list[str]] = {}       # only aliases an earlier config listed
     skipped: list[str] = []                         # listed ids Home Assistant does not know
@@ -153,6 +154,9 @@ def plan(new: HomeAssistantConfig, old: HomeAssistantConfig | None, snap: Snapsh
     if snap.exposed is not None:
         p.expose = [eid for eid in p.targets if eid not in snap.exposed]
         p.unexpose = sorted(eid for eid in snap.exposed if eid not in p.targets)
+        before = set(old.expose) if old else set()
+        p.unexpose_unlisted = [e for e in p.unexpose if e not in before
+                               and not (old and e.split(".")[0] in old.expose_domains)]
     p.auto_expose_off = snap.expose_new is True
     if snap.registry is None:
         return p
@@ -546,15 +550,13 @@ class HomeAssistant:
             except aiohttp.SocketTimeoutError:
                 return None
 
-    async def call_tool(self, name: str, args: dict) -> str:
+    async def call_tool(self, name: str, args: dict, by: str = "?") -> str:
         """One of its MCP tools, run as a brain runs it; its text, starting "Error" when it failed. A script
-        (script__x) runs through run_script: past SCRIPT_WAIT it goes on in Home Assistant and this says so."""
+        (script__x) is a run (core/runs.py, through run_script): past SCRIPT_WAIT it goes on in Home Assistant and
+        this says so. `by` is who asked, kept with the run."""
         if name.startswith("script__"):
-            try:
-                out = await self.run_script(f"script.{name.removeprefix('script__')}", args)
-            except Exception as e:                                      # noqa: BLE001  (said as the tool's error)
-                return f"Error: {e}"
-            return json.dumps({"success": True, "result": STILL_RUNNING if out is None else out})
+            from winston.core import runs
+            return await runs.start(self.cfg, f"script.{name.removeprefix('script__')}", args, by)
         import mcp
         from mcp.client.streamable_http import streamable_http_client
         from mcp.shared._httpx_utils import create_mcp_http_client
@@ -639,6 +641,7 @@ class HAArea(BaseModel):
     area_id: str | None                 # None: no room
     name: str | None
     entities: list[HAEntity]
+    scripts: bool = False               # the scripts and scenes in no room, a group of their own, first
 
 
 class HARegistry(BaseModel):
@@ -678,15 +681,23 @@ def exposure_view(ha: HomeAssistantConfig, snap: Snapshot) -> HAExposure:
     return out
 
 
+SCRIPTS_GROUP = "Scripts and scenes"
+
+
 def registry_view(ha: HomeAssistantConfig, snap: Snapshot) -> HARegistry:
     """Every entity by room, each room by name: the ones Home Assistant cannot reach now after the others, a room
-    where none can be reached after the rooms with one that can, and the entities with no room last."""
+    where none can be reached after the rooms with one that can, and the entities with no room last. Scripts and
+    scenes in no room come first, in a group of their own: they have no device, so at the bottom under No room
+    nobody found the hallway rainbow (2026-12-02)."""
     groups: dict[str | None, HAArea] = {}
     away = (lambda eid: (snap.states.get(eid) or {}).get("state") == "unavailable")  # noqa: E731
     for eid in sorted(snap.states, key=lambda eid: (away(eid), (snap.display_name(eid) or eid).casefold(), eid)):
         e = _entity(snap, eid, eid in ha.expose)
-        g = groups.setdefault(e.area_id, HAArea(area_id=e.area_id, name=e.area, entities=[]))
+        routine = e.area_id is None and e.domain in ("script", "scene") and snap.registry is not None
+        g = groups.setdefault("\0scripts" if routine else e.area_id,
+                              HAArea(area_id=None, name=SCRIPTS_GROUP, entities=[], scripts=True) if routine
+                              else HAArea(area_id=e.area_id, name=e.area, entities=[]))
         g.entities.append(e)
-    ordered = sorted(groups.values(), key=lambda g: (g.area_id is None, all(away(e.entity_id) for e in g.entities),
-                                                     (g.name or "").casefold()))
+    ordered = sorted(groups.values(), key=lambda g: (not g.scripts, g.area_id is None,
+                                                     all(away(e.entity_id) for e in g.entities), (g.name or "").casefold()))
     return HARegistry(ok=True, detail="; ".join(snap.errors), areas_known=snap.registry is not None, groups=ordered)

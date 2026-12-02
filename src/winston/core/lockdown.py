@@ -12,7 +12,8 @@ import time
 from winston.config import resolve
 
 GUARDED = ("voice", "satellite", "assist")
-PASS = frozenset({"start_over", "mark_mistake", "lockdown"})  # tools that run whatever the state
+PASS = frozenset({"start_over", "mark_mistake", "lockdown", "stop_running"})  # tools that run whatever the state;
+# stop_running only puts the house back as it was
 UNAVAILABLE = "Not available right now. Nothing has happened."
 
 

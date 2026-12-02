@@ -13,6 +13,7 @@ export type HARegistry = components['schemas']['HARegistry']
 export type HAApply = components['schemas']['HAApply']
 export type HATool = components['schemas']['HATool']
 export type ExposurePlan = components['schemas']['ExposurePlan']
+export type RunView = components['schemas']['RunView']
 
 const exposureKey = $api.queryOptions('get', '/api/providers/home_assistant/exposure').queryKey
 const registryKey = $api.queryOptions('get', '/api/providers/home_assistant/registry').queryKey
@@ -103,6 +104,23 @@ export function toastSaved(apply: HAApply | null | undefined) {
   const notes = applyNotes(apply)
   toast.success(parts.length ? `Saved; ${parts.join(', ')}` : 'Saved', {
     description: notes.length ? notes.join('. ') : undefined,
+  })
+}
+
+/** The scripts running now and the last ones that ran (newest first), read every few seconds while shown. */
+export function useRuns(on: boolean) {
+  return $api.useQuery('get', '/api/scripts/runs', undefined, { enabled: on, refetchInterval: 3000, retry: false })
+}
+
+/** Stop a running script and put back what it changed; the result as a toast. */
+export function useStopRun() {
+  const client = useQueryClient()
+  return $api.useMutation('post', '/api/scripts/stop', {
+    onSuccess: (r) => {
+      void client.invalidateQueries({ queryKey: $api.queryOptions('get', '/api/scripts/runs').queryKey })
+      if (r.ok) toast.success(r.text)
+      else toast.warning(r.text)
+    },
   })
 }
 
@@ -213,17 +231,22 @@ export function matches(r: EntityRow, query: string): boolean {
 
 export type Group = { name: string; rows: EntityRow[] }
 
-/** The listed entities by Home Assistant's rooms, each sorted by name, the ones without a room last. */
+export const SCRIPTS_GROUP = 'Scripts and scenes'
+
+/** The listed entities by Home Assistant's rooms, each sorted by name: scripts and scenes in no room first, in a
+ * group of their own as the picker has them, the rest without a room last. */
 export function groupByArea(rows: EntityRow[], areasKnown: boolean): Group[] {
   const noRoom = areasKnown ? 'No room' : 'Devices'
   const groups = new Map<string, EntityRow[]>()
   for (const r of rows) {
-    const name = r.ha?.area ?? noRoom
+    const routine = areasKnown && /^(script|scene)\./.test(r.id)
+    const name = r.ha?.area ?? (routine ? SCRIPTS_GROUP : noRoom)
     groups.set(name, [...(groups.get(name) ?? []), r])
   }
+  const rank = (n: string) => (n === SCRIPTS_GROUP ? 0 : n === noRoom ? 2 : 1)
   return [...groups]
     .map(([name, rs]) => ({ name, rows: rs.sort((a, b) => heardName(a).localeCompare(heardName(b))) }))
-    .sort((a, b) => (a.name === noRoom ? 1 : b.name === noRoom ? -1 : a.name.localeCompare(b.name)))
+    .sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name))
 }
 
 // Home Assistant's kinds as a person names them, for the ones usually shared whole; the rest read as

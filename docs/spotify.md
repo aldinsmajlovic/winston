@@ -331,11 +331,12 @@ lights hit with the first beat, and when the song ends the room returns to how i
 - The lights start the instant the music does, on go-librespot's own `playing` event, not a guessed
   delay.
 - One party runs at a time. A new party, or any song asked for, first ends the one going: its light
-  script stops and its restore scene comes on.
+  script stops, and the room is put back as the script's [run](home-assistant.md#runs-what-is-running-stopping-it-putting-back)
+  saved it before the show (or as that script's When he stops it, put back says).
 - A party also ends when its own song does, so the next song Spotify plays does not run under a
   light show.
-- It needs the extension's Home Assistant permission set to act, and the light script and restore
-  scene exposed to Winston.
+- It needs the extension's Home Assistant permission set to act, and the light script exposed to
+  Winston. Its `restore` argument is no longer used.
 
 ## When Spotify refuses searches
 

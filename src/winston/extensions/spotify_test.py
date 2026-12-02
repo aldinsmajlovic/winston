@@ -413,20 +413,21 @@ async def test_one_party_at_a_time_and_each_ends_with_its_song():
     await h.tool("party", what="spotify:track:rock", lights="script.rock", restore="scene.before")
     await starts("spotify:track:rock", 1)
     assert lights() == [("turn_on", "script.rock")], lights()
-    # another party while the rock show runs: the rock show stops and the room is put back first
+    # another party while the rock show runs: the rock show stops first (Winston's run of it puts the room back,
+    # not the party: an old shortcut's restore scene is not turned on)
     await h.tool("party", what="spotify:track:slow", lights="script.slow")
-    assert lights()[1:] == [("turn_off", "script.rock"), ("turn_on", "scene.before")], lights()
-    await starts("spotify:track:slow", 4)
-    assert lights()[3:] == [("turn_on", "script.slow")], lights()
+    assert lights()[1:] == [("turn_off", "script.rock")], lights()
+    await starts("spotify:track:slow", 3)
+    assert lights()[2:] == [("turn_on", "script.slow")], lights()
     await handle(ctx, {"type": "metadata", "data": {"uri": "spotify:track:slow", "name": "Song"}})
-    assert len(ha.calls) == 4                           # the same song again is not the end of it
+    assert len(ha.calls) == 3                           # the same song again is not the end of it
     await handle(ctx, {"type": "metadata", "data": {"uri": "spotify:track:next", "name": "Next"}})
-    assert lights()[4:] == [("turn_off", "script.slow")], lights()      # its song is over
+    assert lights()[3:] == [("turn_off", "script.slow")], lights()      # its song is over
     # a song asked for during a party ends it too
     await h.tool("party", what="spotify:track:rock", lights="script.rock", restore="scene.before")
-    await starts("spotify:track:rock", 6)
+    await starts("spotify:track:rock", 5)
     await h.tool("play", what="daft punk")
-    assert lights()[-2:] == [("turn_off", "script.rock"), ("turn_on", "scene.before")], lights()
+    assert lights()[-1:] == [("turn_off", "script.rock")], lights()
     await h.close()
 
 

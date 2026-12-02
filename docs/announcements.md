@@ -4,7 +4,9 @@ Winston can speak without being spoken to: a chime, then the text as given, on e
 That is a Talk page or wall display while its microphone is on, and each Voice PE box. While Home
 Assistant Assist is on, Home Assistant's own voice satellites count too, in rooms with neither
 ([Home Assistant Assist](assist.md#speaking-on-home-assistants-satellites)). Extensions speak up the
-same way, with their own rules ([speaking up](speaking-up.md)).
+same way, with their own rules ([speaking up](speaking-up.md)). Winston announces a Home Assistant script
+of his that failed partway, and what he put back
+([runs](home-assistant.md#runs-what-is-running-stopping-it-putting-back)).
 
 ```mermaid
 sequenceDiagram

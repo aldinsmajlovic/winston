@@ -389,15 +389,16 @@ the tool the same way every time. An entry gives:
 A tool with `shortcut_only=True` is not offered to the model at all, so his prompt does not carry
 its description.
 
-This is how a party scene is built. The Spotify extension's `party(what, lights, restore, volume)`
-tool (it needs `home_assistant = "act"`) plays a track on the speakers and arms a light show:
+This is how a party scene is built. The Spotify extension's `party(what, lights, volume)` tool (it
+needs `home_assistant = "act"`) plays a track on the speakers and arms a light show:
 
 1. When go-librespot reports the track as `playing`, the extension runs the `lights` Home Assistant
    script, so the show starts with the sound rather than on a guessed delay.
-2. When the music stops, it turns that script off and turns on the `restore` scene.
+2. When the music stops, it turns that script off. A script started and stopped through `ctx.ha.call`
+   is one of Winston's [runs](home-assistant.md#runs-what-is-running-stopping-it-putting-back), so
+   turning it off puts back what it changed.
 
-The `lights` script and the `restore` scene must be keys in `ha.expose` for the `ctx.ha.call` to be
-allowed. A shortcut then wires a phrase ("party time") to `spotify.party`, with the track, scene and
+The `lights` script must be a key in `ha.expose` for the `ctx.ha.call` to be allowed. A shortcut then wires a phrase ("party time") to `spotify.party`, with the track, scene and
 volume as its `args`.
 
 ## Home Assistant entities

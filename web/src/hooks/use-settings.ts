@@ -458,6 +458,37 @@ export function useSettings(): Loading | Ready {
       rename = dry.result.persona_rename
       const ha = dry.result as { ha_plan?: ExposurePlan | null; ha_plan_error?: string | null }
       haLine = haPlanLine(ha.ha_plan, ha.ha_plan_error, haNames(client))
+      // Exposed in Home Assistant but on no list of this Winston's: another Winston's, or Home Assistant's own
+      // choice. Asked about on its own, in the wizard too (which otherwise saves without asking): on 2026-12-02 a
+      // second install's wizard hid 20 devices the first one used, the hallway rainbow among them.
+      const unlisted = ha.ha_plan?.unexpose_unlisted ?? []
+      if (unlisted.length) {
+        const name = haNames(client)
+        const them = unlisted.length === 1 ? 'it' : 'them'
+        const choice = await ask({
+          title: `Also stop exposing ${unlisted.length === 1 ? 'one thing' : `${unlisted.length} things`} in Home Assistant?`,
+          lines: [
+            `Home Assistant exposes ${fewNames(unlisted.map(name))} to Assist, and ${unlisted.length === 1 ? 'it is' : 'they are'} not on this list. Another Winston, or Home Assistant itself, may have exposed ${them}.`,
+            `Add to the list keeps ${them} exposed. Stop exposing hides ${them} from Home Assistant's own Assist too.`,
+          ],
+          choices: [
+            { label: 'Add to the list', value: 'add' },
+            { label: 'Stop exposing', value: 'drop', destructive: true },
+          ],
+        })
+        if (!choice) return false
+        if (choice === 'add') {
+          update((c) => {
+            const h = c.providers?.home_assistant
+            if (!h) return c
+            const expose = { ...h.expose }
+            for (const id of unlisted) expose[id] = { name: name(id) === id ? undefined : name(id), aliases: [] }
+            return { ...c, providers: { ...c.providers, home_assistant: { ...h, expose } } }
+          })
+          toast.info(`Added ${unlisted.length === 1 ? 'it' : unlisted.length} to the list. Save again to keep ${them} exposed.`)
+          return false
+        }
+      }
     }
     restarts = [...new Set([...restarts, ...secretRestarts(keys, byName)])]
 

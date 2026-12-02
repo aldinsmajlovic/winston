@@ -86,7 +86,7 @@ export function HAEntityPicker({ open, onOpenChange, registry, listed, onAdd, on
     body = <div className="p-2 text-sm text-muted-foreground">Nothing to add.</div>
   } else {
     body = shown.map((g) => (
-      <div key={g.area_id ?? ''} role="group" aria-label={g.name ?? 'No room'} className="flex flex-col">
+      <div key={g.scripts ? 'scripts' : g.area_id ?? ''} role="group" aria-label={g.name ?? 'No room'} className="flex flex-col">
         <div className="px-2 pt-3 pb-1 text-sm font-medium text-muted-foreground">
           {g.name ?? (data.areas_known ? 'No room' : 'Devices')}
         </div>

@@ -203,6 +203,44 @@ async def shortcut():
           ([3, 1], [{"role": "user", "content": "[21:57] what happened?"}]))
     check("and says so first", said[-1:], ["That conversation had grown too long, so I've started a fresh one."])
 
+    # A request that fits only just is not refused but answered with nothing (2026-12-02: 16,383 tokens in a 16,384
+    # context, an empty reply at the box). The tokens the last one took, as the server counted them, say there
+    # is no room for the reply, so it starts afresh before asking.
+    from openai.types.completion_usage import CompletionUsage
+    from openai.types.chat.chat_completion_chunk import ChatCompletionChunk
+    asked.clear()
+
+    async def counted(self, context):
+        asked.append(len(context.get_messages()))
+
+        async def usage():
+            yield ChatCompletionChunk(id="u", object="chat.completion.chunk", created=0, model="", choices=[],
+                                      usage=CompletionUsage(prompt_tokens=16200, completion_tokens=60, total_tokens=16260))
+        return usage()
+    real, parent.get_chat_completions = parent.get_chat_completions, counted
+    said.clear()
+    llm._cfg = WinstonConfig.model_validate({**cfg.model_dump(), "engines": {"llm": {"driver": "docker", "image": "llama", "port": 8000}}})  # a brain he runs
+    near = LLMContext([{"role": "user", "content": "[21:50] tell me a story"},
+                       {"role": "assistant", "content": "Once upon a time..."},
+                       {"role": "user", "content": "[21:57] what happened?"}])
+    async for _ in await llm.get_chat_completions(near):
+        pass
+    near.add_message({"role": "assistant", "content": "The end."})
+    near.add_message({"role": "user", "content": "[21:58] and then?"})
+    await llm.get_chat_completions(near)
+    parent.get_chat_completions = real
+    check("near the context it starts afresh before asking", (asked, near.get_messages()),
+          ([3, 1], [{"role": "user", "content": "[21:58] and then?"}]))
+    check("and says so", said[-1:], ["That conversation had grown too long, so I've started a fresh one."])
+    llm._cfg, llm._used = cfg, 16260
+    asked.clear()
+    parent.get_chat_completions = counted
+    hosted = LLMContext([{"role": "user", "content": "[21:59] one more"}, {"role": "assistant", "content": "Yes?"},
+                         {"role": "user", "content": "[22:00] go on"}])
+    await llm.get_chat_completions(hosted)
+    parent.get_chat_completions = real
+    check("a brain elsewhere keeps its own context", asked, [3])
+
 asyncio.run(shortcut())
 
 # Home Assistant offers its satellite tools in a home with no satellite; there they would say "done" for nothing.
@@ -248,11 +286,26 @@ snap = Snapshot(states={
 view = {e.entity_id: e for g in registry_view(cfg.providers.home_assistant, snap).groups for e in g.entities}
 check("a diagnostic entity says so", (view["sensor.rssi"].category, view["light.b"].category), ("diagnostic", None))
 check("a hidden one too", (view["light.a"].hidden, view["light.b"].hidden), (True, False))
-check("a room lists by name, not by id", [e.entity_id for e in registry_view(cfg.providers.home_assistant, snap).groups[0].entities][:2],
-      ["light.b", "button.never"])
+groups = registry_view(cfg.providers.home_assistant, snap).groups
+check("scripts and scenes in no room come first, a group of their own (the picker)",
+      (groups[0].name, groups[0].scripts, [e.entity_id for e in groups[0].entities]),
+      ("Scripts and scenes", True, ["script.movie"]))
+check("a room lists by name, not by id", [e.entity_id for e in groups[1].entities][:2], ["light.b", "button.never"])
 check("buttons and scripts say when they last ran",
       [view[e].last_run for e in ("button.wake", "button.never", "script.movie", "sensor.boot", "light.b")],
       ["2026-09-24T07:12:00+00:00", None, "2026-10-11T20:00:00+00:00", None, None])
+
+# A save stops exposing what is not on the list; what no list of his had either (exposed by another Winston, or in
+# Home Assistant) is named apart, so the save asks first (2026-12-02: a second install hid 20 devices).
+from winston.config.schema import HomeAssistantConfig  # noqa: E402
+from winston.providers.home_assistant import plan  # noqa: E402
+old = HomeAssistantConfig(url="http://ha", expose={"light.a": {}, "light.b": {}})
+new = HomeAssistantConfig(url="http://ha", expose={"light.a": {}})
+snap = Snapshot(states={e: {} for e in ("light.a", "light.b", "light.c", "script.show")},
+                exposed={"light.a", "light.b", "light.c", "script.show"})
+p = plan(new, old, snap)
+check("removed from the list: un-exposed without asking; never on it: asked about",
+      (p.unexpose, p.unexpose_unlisted), (["light.b", "light.c", "script.show"], ["light.c", "script.show"]))
 
 # A room's devices Home Assistant cannot reach sit under the ones it can; a room where none can comes after the
 # others, and the devices with no room last.

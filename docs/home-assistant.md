@@ -51,7 +51,7 @@ is told "Started. It is still running in Home Assistant." so he answers at once.
 | --- | --- | --- |
 | Ends within 5 s | Its response | Ran Movie night |
 | Still running at 5 s | "Still running"; Home Assistant finishes it, its own restore included | Started Hallway rainbow, still running |
-| Fails, or names a room Home Assistant does not have | The error | Couldn't run Movie night |
+| Fails, or names a room Home Assistant does not have | The error, and what was put back | Couldn't run Movie night |
 
 He calls a script the way Home Assistant's own script tool does:
 
@@ -66,9 +66,38 @@ tool calls, shortcuts, actions approved during [lockdown](lockdown.md) and exten
 tools. An extension that starts a script itself with `script.turn_on`, as the Spotify party does,
 never waited.
 
-He cannot yet tell whether a script is still running or stop one: that is the plan's Scripts track.
-Until then, to stop a show, expose a stop script or the scene it restores as well, as with
-`script.lets_rock` and `scene.before_rock`.
+### Runs: what is running, stopping it, putting back
+
+Winston keeps each script run (in `state/runs.json`, so a restart keeps them): who started it, when,
+and what it changes, which he reads before it starts.
+
+- **What it changes:** the lights, switches, fans, covers and toggles Home Assistant's search lists
+  for the script, those of a script it runs, and the ones in a room or named in what he passes it.
+  Their states are saved just before it starts.
+- **He knows what runs.** Each message he gets carries it: `[19:47; running: Hallway rainbow
+  (Hallway Taklampa) since 19:46]`, so "is the rainbow on?" is answered from that. A run started
+  from Home Assistant's dashboard is found within seconds, and its "before" comes from Home
+  Assistant's history.
+- **Stopping:** "stop the rainbow" or "stop that" (the newest) turns the script off and puts back
+  what it changed. The page's Stop does the same.
+- **Running it again:** a script in Home Assistant's single mode that runs says since when instead;
+  in restart mode it starts again, keeping the first run's "before".
+- **A light a script holds:** "turn off the hallway light" during the show stops the show first,
+  puts the lamp back, then turns it off. Two shows on one lamp share the first one's "before".
+- **Endings:** a run that ends by itself is left as its script left things. One that fails is put
+  back and he says why through the speakers ("Party lights stopped with an error: ..."). One cut
+  short by someone else is put back too. Home Assistant's own state for a script can stay on after
+  it ended, so a run is judged by its traces, which need an admin token.
+
+What a stop puts back is the script's setting, When he stops it, put back (`restore` in its list
+entry): what it changed, as it was before (the default), a scene or script that undoes it, or
+nothing.
+
+Every way a script starts goes through the runs: his tool calls, Home Assistant's own turn on and
+turn off intents on a script, shortcuts, lockdown approvals, extensions calling his tools, and an
+extension's `script.turn_on` and `script.turn_off` (`ctx.ha.call`), as the Spotify party's lights.
+The channels ask winstond for them (`/api/scripts/start`, `stop`, `free`; `GET /api/scripts/runs`
+lists them); winstond refuses a caller that uses another Home Assistant.
 
 ### Writing a script he can run
 
@@ -165,6 +194,9 @@ connecting never un-exposes anything. Devices he can use then shows what Home As
 exposes, with Add them to the list.
 
 - An entity id Home Assistant does not know is skipped and reported, and the rest still applies.
+- What Home Assistant exposes that this list never had (another Winston exposed it, or Home Assistant
+  itself) is asked about apart, in the setup wizard too: Add to the list, or Stop exposing.
+  `ExposurePlan.unexpose_unlisted` names them.
 - If Home Assistant is away or slow (5 s), the save still succeeds and the page says Home Assistant
   does not match the list yet. Apply now there (it asks first and names what stops being exposed),
   `POST /api/providers/home_assistant/apply` or `winston ha expose` applies the saved list later.
@@ -173,14 +205,15 @@ exposes, with Add them to the list.
 
 ```sh
 uv run winston ha expose --list   # what a save would change, and what is exposed now
-uv run winston ha expose          # apply the saved list (adds and exposes; removes no aliases)
+uv run winston ha expose          # apply the saved list (adds and exposes; removes no aliases);
+                                  # asks before un-exposing, --yes does not
 ```
 
 ## The page
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/home-assistant-dark.png">
-  <img src="images/home-assistant-light.png" alt="The Home Assistant page: the Connection card, and Devices he can use grouped by room with the names each answers to" width="720">
+  <img src="images/home-assistant-light.png" alt="The Home Assistant page's Devices he can use: Scripts and scenes first, Movie night running since 8:01 PM with Stop, then the main room's lights with the names each answers to" width="720">
 </picture>
 
 ### Connecting
@@ -218,12 +251,15 @@ cannot reach it now. The next conversation tries again.
 
 ### Devices he can use
 
-The list, grouped by room and sorted by name; search finds names and rooms. Each row has:
+The list, grouped by room and sorted by name, with scripts and scenes in no room first under Scripts
+and scenes; search finds names and rooms. Each row has:
 
 - the name he answers to, with Home Assistant's own name (or its device) muted under it when that
   differs;
 - the other names he answers to, the list's solid and Home Assistant's outlined;
-- its state ("Last run 11 Oct" for buttons and scripts), and a menu with Edit and Remove;
+- its state ("Last run 11 Oct" for buttons and scripts), and a menu with Edit and Remove. A script
+  that runs says "Running since 19:46" with Stop (Stop and put back in the menu); one whose last run
+  failed says so, with the reason;
 - a badge only when something is not right: Waiting for Save, Not in Home Assistant, Not exposed yet
   or Names not added yet.
 
@@ -237,6 +273,9 @@ the kinds shared whole with their counts, and Change edits them.
 Add from Home Assistant opens the picker: Home Assistant's entities by room, with search and a type
 filter that starts at All and counts each type.
 
+- Scripts and scenes in no room come first, under Scripts and scenes: with no device or room, they
+  were hard to find at the end. Until a script is on the list, the card says how many Home Assistant
+  has.
 - In a room, what Home Assistant cannot reach now comes last. A room where it can reach nothing comes
   after the others, and entities with no room come at the end.
 - Its own settings and diagnostics, and what it hides, stay behind a "Show 87 hidden (settings and

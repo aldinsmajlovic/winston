@@ -112,7 +112,7 @@ def router(app: FastAPI) -> APIRouter:
             what, ext, tool = in_words(name.split("__")[-1].removeprefix("Hass")), "home_assistant", name
 
             async def run():
-                text = await ha.call_tool(name, args)
+                text = await ha.call_tool(name, args, by="lockdown approval")
                 return {"ok": False, "error": text} if text.startswith("Error") else {"ok": True, "result": text}
         p = Pending(ext, tool, args, label(what, args), body.channel, run=run)
         host.add_pending(p)

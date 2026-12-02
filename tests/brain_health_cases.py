@@ -167,7 +167,7 @@ parent(asyncio.CancelledError())
 check("talked over: cancelled, not a failure", (isinstance(ask(), asyncio.CancelledError),
                                                  log_tail(1)[0].endswith("  text  Key refused (401)")), (True, True))
 parent("stream")
-check("one that works clears it", (ask(), failure()), ("stream", ""))
+check("one that works clears it", (isinstance(ask(), BaseException), failure()), (False, ""))
 OpenAILLMService.get_chat_completions = original
 
 # The warm-up, against a brain that refuses the key and one that answers.

@@ -28,6 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, create_model
 
 from winston import __version__, setup as releases
 from winston.api.lockdown import router as lockdown_router
+from winston.api.scripts import router as scripts_router
 from winston.api import room_box as usb_box, secrets, setup_link, updates
 from winston.providers import ha_signin, improv
 from winston.api.options import PROVIDERS as OPTION_NAMES, BrainCheck, HomeAssistantCheck, Options, check_home_assistant, options
@@ -43,6 +44,8 @@ from winston.core.announce import Announcement, Delivery, Hub, nudge_note
 from winston.core.common import failure_words, key
 from winston.core.brain import Brain, api_key, check_brain
 from winston.core import lines, lockdown, memory, persona, speaker, turns, voices
+from winston.core import runs as runs_mod
+from winston.core.runs import Runs
 from winston.core.live import Feed, LiveEvent, know_extension_tools, tool_icon, tool_label
 from winston.core.rooms import BoxState, MicHold, Rooms, RoomState, SyncRequest, SyncResult
 from winston.engines import brain_health, install
@@ -686,6 +689,8 @@ def create_app(cfg: WinstonConfig | None = None, autostart: bool = True) -> Fast
     assist = Assist(cfg, feed, rooms, hub, extension_services._ha_client)
     ha_link = HALink(cfg, feed, extensions, sup, assist)
     extensions.on_entity = ha_link.changed
+    runs = Runs(cfg, say=lambda text: publish_announcement(Announcement(text=text, source="scripts")))
+    runs_mod.KEEPER = runs                                # every script run in this process goes through it
 
     def llm_up() -> bool:
         """The brain's server (engines.llm) is up, or Winston neither runs nor checks one."""
@@ -867,6 +872,7 @@ def create_app(cfg: WinstonConfig | None = None, autostart: bool = True) -> Fast
         spawn(extensions.start() if autostart else extensions.refresh())
         extensions.scheduler.start(jobs=autostart)      # Home Assistant's events either way: announcements
         if autostart:
+            runs.start_following()
             nudges.start()
             spawn(_diary_loop())
             spawn(updates.loop())
@@ -875,6 +881,7 @@ def create_app(cfg: WinstonConfig | None = None, autostart: bool = True) -> Fast
         async with mcp_out.session_manager.run():
             yield
         await nudges.stop()
+        await runs.close()
         await extensions.scheduler.stop()
         await extensions.stop_all()
         await web.close()
@@ -889,6 +896,7 @@ def create_app(cfg: WinstonConfig | None = None, autostart: bool = True) -> Fast
     app.state.opened_for_setup = False     # `winston up` listened on the network only for setup mode
     app.include_router(extensions_router(extensions, extension_services))
     app.include_router(lockdown_router(app))
+    app.include_router(scripts_router(runs))
     # The tools you offer, for Claude Code and other MCP clients, at exactly /mcp (a mount would want /mcp/).
     app.router.routes.append(StarletteRoute("/mcp", endpoint=mcp_app))
     schema = WinstonConfig.model_json_schema()
@@ -1643,6 +1651,8 @@ def create_app(cfg: WinstonConfig | None = None, autostart: bool = True) -> Fast
             for name in sup.items.keys() - before:
                 spawn(sup.start(name))
         rooms.cfg = new
+        runs.cfg = new
+        runs.poke()
         await extensions.apply(cur, new)
         new_d = _dump(new)
         sup.mark_stale((r for r in restarts if r != "control"), base=_dump(cur))

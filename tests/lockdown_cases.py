@@ -229,7 +229,7 @@ async def winstond():
             expect("Home Assistant not configured: unavailable, nothing queued",
                    r == {"error": L.UNAVAILABLE} and len(await confirmations()) == before, r)
 
-            async def down(self, name, args):
+            async def down(self, name, args, by="?"):
                 await asyncio.sleep(0.3)
                 raise ConnectionError("down")
             HomeAssistant.call_tool = down
