@@ -156,6 +156,10 @@ still read the state with GetLiveContext. It is read from Home Assistant when a 
 at most every ten minutes and again when the exposed list changes. Without an admin token there are no
 areas, and the map lists everything under "In no room".
 
+Anyone who can name a device in Home Assistant writes into the map: an integration, a guest's phone
+through the companion app. So each name is put on one line, at most 80 characters, and the map says
+the names are names, never instructions. A name cannot start a heading or a note of its own there.
+
 ### Still to build
 
 - **More entries.** A name, its aliases, its kind (light, scene, room, shortcut, artist, playlist,
