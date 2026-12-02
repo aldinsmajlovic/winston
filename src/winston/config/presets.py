@@ -98,12 +98,15 @@ LLM: list[Fragment] = [
     },
     {
         "id": "hosted", "icon": "cloud", "title": "Hosted (OpenAI-compatible URL)", "needs": ["internet"],
-        "hint": "A cloud model, with nothing to run here. Needs the provider's key, and your requests leave your "
-                "network.",
-        "engine": {"driver": "external", "url": "https://api.openai.com", "port": 443, "health": "",
+        "hint": "A cloud model, OpenRouter by default, with nothing to run here; the hosted voice's and hearing's "
+                "key works for it too. Needs the provider's key, and your requests leave your network.",
+        "engine": {"driver": "external", "url": "https://openrouter.ai", "port": 443, "health": "",
                    "startup_timeout": 10},
-        "settings": {"llm": {"provider": "openai_compatible", "base_url": "https://api.openai.com/v1", "api_key_env": "LLM_API_KEY",
-                             "model": "your-provider-model", "thinking": {"control": "none"}}},
+        # DeepSeek V4.1 Flash 1017: takes tools, quick, and cheap on a cached prompt ($0.02 in, $0.20 out per
+        # million tokens on 2 December); a day of web chat, lockdown and Home Assistant tests ran on it.
+        "settings": {"llm": {"provider": "openai_compatible", "base_url": "https://openrouter.ai/api/v1",
+                             "api_key_env": "LLM_API_KEY", "model": "deepseek/deepseek-v4.1-flash-1017",
+                             "thinking": {"control": "none"}}},
     },
     {
         # Claude's own API, not its OpenAI-compatible URL: that one caches nothing and ignores effort

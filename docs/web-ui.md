@@ -237,6 +237,8 @@ The What runs his brain card has, from the top:
 - **Runs on**: presets (vLLM, llama.cpp, Ollama, a server on your network, hosted, Claude), each with a line on what it is good at and
   what it needs where its name does not say. Picking one rewrites the engine block and the settings
   that go with it, and asks first when you had edited that block.
+  Hosted starts at OpenRouter (`https://openrouter.ai/api/v1`) with DeepSeek V4.1 Flash 1017, as the
+  hosted voice and hearing start there, so one key serves all three; any OpenAI-compatible address works.
 - **Model**, a dialog ([choosing a model](#choosing-a-model)) with three lists: Running, what the brain's server reports; Downloaded, what the chosen
   engine can load from the Hugging Face cache on this machine; and Suggested, the presets' models for
   that engine, not downloaded yet. Typing searches for more, and a pasted model link is read as its
