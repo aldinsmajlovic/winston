@@ -137,9 +137,12 @@ async def files():
         check("a 5 MB name is refused", await save_name("W" * 5_000_000), 422)
         check("an ordinary name is taken", await save_name("Jeeves"), 200)
 
-        for host in ("localhost:8700", "127.0.0.1:8700", "[::1]:8700", "192.168.1.20:8700", "winston:8700",
-                     "winston.local:8700", "winston.lan", "winston.home.arpa"):
+        # Past the Host guard: localhost is his computer; an address or a local name from loopback is a reverse
+        # proxy, another device, so it is asked to pair (401), never refused as foreign (403).
+        for host in ("localhost:8700", "127.0.0.1:8700", "[::1]:8700"):
             check(f"{host} is served", await status("/api/health", host), 200)
+        for host in ("192.168.1.20:8700", "winston:8700", "winston.local:8700", "winston.lan", "winston.home.arpa"):
+            check(f"{host} passes the Host guard and is asked to pair", await status("/api/health", host), 401)
 
 
 async def main():

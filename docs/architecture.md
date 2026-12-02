@@ -110,6 +110,7 @@ flowchart TB
     Status's Update runs `winston update`'s steps and restarts the service.
   - Setup mode (`api/setup_link.py`): until the wizard (`web/src/pages/setup.tsx`) is done, winstond
     serves another device only with the setup link's key, and starts no engine before Brain and voice.
+    The device that finishes it over the network is paired (`api/devices.py`), so it keeps his pages.
   - Home Assistant sign-in (`providers/ha_signin.py`): found through zeroconf, its own login, then a
     long-lived token named Winston and its MCP server switched on.
   - A room box over USB (`api/room_box.py`): found by its USB id in sysfs, flashed through
@@ -213,6 +214,14 @@ Config names variables; `data/.env` holds them.
 - Every request, read or write, must be addressed to an address, localhost or a local name (no dot,
   `.local`, `.lan`, `.home.arpa`); a write must also come from the same origin. A page using DNS
   rebinding arrives under its own public domain and is refused.
+- Once setup is done, a device other than his computer (`secrets.this_computer`; a reverse proxy on it is
+  another device) needs a key of its own (`api/devices.py`): a random token in the `winston_device`
+  cookie (httponly, Lax, 400 days, renewed as it is used), which winstond keeps only as its SHA-256 in
+  `data/state/devices.json`. `POST /api/devices/pair` with a code sets it; `POST /api/devices/code` makes
+  the code (six digits, ten minutes, once, void after five wrong tries) and `DELETE /api/devices/{id}`
+  forgets a device, both from his computer only, so a stolen panel cannot give itself a spare key.
+  Without a key an API request gets 401 and a page goes to `/pair`; only that page, what it loads and the
+  pairing route are open. Lockdown still closes everything but his computer.
 
 ### Signing in to an account
 

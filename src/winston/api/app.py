@@ -21,14 +21,15 @@ from loguru import logger
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.routing import Route as StarletteRoute
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, create_model, field_validator
 
 from winston import __version__, setup as releases
+from winston.api.devices import router as devices_router
 from winston.api.lockdown import router as lockdown_router
-from winston.api import room_box as usb_box, secrets, setup_link, updates
+from winston.api import devices, room_box as usb_box, secrets, setup_link, updates
 from winston.providers import ha_signin, improv
 from winston.api.options import PROVIDERS as OPTION_NAMES, BrainCheck, HomeAssistantCheck, Options, check_home_assistant, options
 from winston.config import load, repo_root, save
@@ -889,6 +890,7 @@ def create_app(cfg: WinstonConfig | None = None, autostart: bool = True) -> Fast
     app.state.opened_for_setup = False     # `winston up` listened on the network only for setup mode
     app.include_router(extensions_router(extensions, extension_services))
     app.include_router(lockdown_router(app))
+    app.include_router(devices_router(app))
     # The tools you offer, for Claude Code and other MCP clients, at exactly /mcp (a mount would want /mcp/).
     app.router.routes.append(StarletteRoute("/mcp", endpoint=mcp_app))
     schema = WinstonConfig.model_json_schema()
@@ -959,7 +961,19 @@ def create_app(cfg: WinstonConfig | None = None, autostart: bool = True) -> Fast
         if why:
             return (JSONResponse({"detail": why}, status_code=403) if request.url.path.startswith("/api/")
                     else Response(why, status_code=403, media_type="text/plain"))
+        # Once setup is done, a device other than his computer (a reverse proxy on it included) needs a key of its
+        # own, from pairing with a code made on his computer (api/devices.py). A foreign Host is left to same_site,
+        # which runs after this and refuses it, saying why.
+        device = None
+        if not setup_link.active() and not secrets.this_computer(request) and not devices.open_path(request) \
+                and not secrets.foreign_host(request):
+            device = devices.device_of(request)
+            if not device:
+                return (JSONResponse({"detail": devices.NOT_PAIRED}, status_code=401)
+                        if request.url.path.startswith("/api/") else RedirectResponse("/pair", status_code=303))
         response = await call_next(request)
+        if device and devices.seen(device["id"]):
+            devices.set_cookie(response, request, devices.token_of(request))     # its 400 days start again
         if key and request.query_params.get("key"):
             # Lax, not Strict: Home Assistant's login sends the browser back here from its own site, and a
             # Strict cookie stays behind on that navigation (a 403 instead of the sign-in's callback).
@@ -1020,10 +1034,16 @@ def create_app(cfg: WinstonConfig | None = None, autostart: bool = True) -> Fast
 
     @app.post("/api/setup/finish", response_model=SetupState,
               summary="End setup mode: another device then needs Who can open this page, not the setup link")
-    async def setup_finish(request: Request):
+    async def setup_finish(request: Request, response: Response):
         if setup_link.active():
             held = setup_link.holding()
+            # The phone that ran the wizard keeps his pages, when they stay open to the network.
+            pair = setup_link.key_of(request) and not secrets.loopback(app.state.cfg.control.host)
             setup_link.finish()
+            if pair:
+                _, token = devices.add(devices.SETUP_DEVICE)
+                devices.set_cookie(response, request, token)
+                logger.info("devices: the device setup ran on paired")
             logger.info("setup finished: the page follows Who can open this page")
             if autostart and held:      # Brain and voice skipped: the engines setup held back start now, as at boot
                 spawn(sup.start_all())
