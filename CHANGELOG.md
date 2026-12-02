@@ -3,6 +3,12 @@
 What each release brings, newest first. Winston shows the entries newer than yours on Status before
 you update, and `winston update` prints them after.
 
+## 0.1.28 (unreleased)
+
+- A hosted voice's Model lists the provider's speech models, and Voice lists the voices of the model
+  picked, on the Voice page and in the setup wizard. Before, Voice offered only your clips, which a
+  provider cannot use.
+
 ## 0.1.27 (2026-12-02)
 
 - In the setup wizard, picking a hosted service for Speaking or Hearing asks for its address, key and

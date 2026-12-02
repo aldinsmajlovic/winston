@@ -311,5 +311,27 @@ check("off means off", asyncio.run(switched_off()), ([], False, 1))
 check("Discord on builds", "discord" in Supervisor(WinstonConfig.model_validate(
     {**base, "channels": {"discord": {"enabled": True}}})).items, True)
 
+# A hosted voice (OpenRouter's speech API, faked): its models to pick, and the picked model's own voices, not
+# the clips here. [::1] is not one of the addresses _voices takes for a local speech server.
+async def hosted_voice():
+    from aiohttp import web
+    flash = {"id": "el/flash", "name": "EL: Flash",
+             "output_modalities": [{"type": "speech", "supported_parameters": {"voice": {"values": ["george", "sarah"]}}}]}
+    app = web.Application()
+    app.router.add_get("/v1/audio/speech/models", lambda r: web.json_response({"data": [flash, {"id": "x/plain"}]}))
+    app.router.add_get("/v1/audio/speech/models/el/flash", lambda r: web.json_response(flash))
+    runner = web.AppRunner(app)
+    await runner.setup()
+    p = free_port()
+    await web.TCPSite(runner, "::1", p).start()
+    q = {"base_url": f"http://[::1]:{p}/v1", "model": "el/flash"}
+    models = await options_api.options("tts_models", none, q)
+    voices = await options_api.options("voices", none, q)
+    await runner.cleanup()
+    return [(c.value, c.label, c.hint) for c in models.choices], [c.value for c in voices.choices]
+
+check("a hosted voice's models and the model's voices", asyncio.run(hosted_voice()),
+      ([("el/flash", "EL: Flash", "2 voices"), ("x/plain", "x/plain", None)], ["george", "sarah"]))
+
 finish_checks("ui data: reach, tool lines, errors, new conversations, first connect, optional and MCP keys, phones, "
-              "extensions' own lists, settings that did not load, boxes and stops ok")
+              "extensions' own lists, settings that did not load, boxes and stops ok, hosted voices")

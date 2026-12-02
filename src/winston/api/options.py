@@ -671,6 +671,35 @@ def _ollama_facts(name: str, block: str, size: int | None) -> ModelFacts:
                       tags=[c for c in chips if c not in sizes], sizes=sizes)
 
 
+def _speech_voices(m: dict) -> list[str]:
+    """A hosted speech model's voices, as OpenRouter's /audio/speech/models lists them."""
+    return [v for o in m.get("output_modalities") or [] if isinstance(o, dict)
+            for v in (((o.get("supported_parameters") or {}).get("voice") or {}).get("values") or [])]
+
+
+async def _speech_get(cfg: WinstonConfig, path: str, params: dict):
+    """GET a path under the speech server's API address (the draft's or the saved one), with its key if set."""
+    key = _secret(cfg.tts.api_key_env)
+    async with httpx.AsyncClient(timeout=TIMEOUT) as c:
+        r = await c.get((params.get("base_url") or cfg.tts.base_url).rstrip("/") + path,
+                        headers={"Authorization": f"Bearer {key}"} if key else None)
+    r.raise_for_status()
+    return r.json()
+
+
+async def _tts_models(cfg: WinstonConfig, params: dict) -> Options:
+    """A hosted voice's models, each with how many voices it has. OpenRouter lists them at /audio/speech/models;
+    a server that does not leaves the field a text box."""
+    try:
+        models = (await _speech_get(cfg, "/audio/speech/models", params))["data"]
+    except Exception as e:                                              # noqa: BLE001
+        return Options(name="tts_models", choices=[], ok=False,
+                       source=f"Can't list the speech server's models: {failure_words(e)}")
+    choices = [Choice(value=m["id"], label=m.get("name") or m["id"],
+                      hint=f"{n} voices" if (n := len(_speech_voices(m))) else None) for m in models if m.get("id")]
+    return Options(name="tts_models", choices=choices, source=params.get("base_url") or cfg.tts.base_url)
+
+
 async def _voices(cfg: WinstonConfig, params: dict) -> Options:
     url = (params.get("base_url") or cfg.tts.base_url).rstrip("/").removesuffix("/v1")
     local = url.startswith(("http://127.", "http://localhost"))
@@ -682,6 +711,16 @@ async def _voices(cfg: WinstonConfig, params: dict) -> Options:
         health = r.json() if r.status_code == 200 else {}
     except Exception as e:                                              # noqa: BLE001
         trouble = f"Can't reach the voice server: {failure_words(e)}"
+    if not local and not trouble and not health:
+        # A hosted voice: the provider's voices for the model. A clip here is no voice there.
+        model = params.get("model") or cfg.tts.model
+        try:
+            names = _speech_voices(await _speech_get(cfg, f"/audio/speech/models/{model}", params))
+        except Exception:                                               # noqa: BLE001
+            names = []
+        if names:
+            return Options(name="voices", source=f"{model} at {url}",
+                           choices=[Choice(value=v, label=v.capitalize()) for v in names])
     default = health.get("default_voice") if local else None
     voices = data_dir() / "voices"
     # A clone is listed by the friend's name; its consent recording is a record, never a voice.
@@ -929,7 +968,7 @@ PROVIDERS = {
     "control_hosts": _control_hosts, "sounds": _sounds, "stt_models": _stt_models,
     "hint_words": _hint_words, "memory_topics": _memory_topics, "extension_tools": _extension_tools,
     "extension_choices": _extension_choices,
-    "llm_models": _llm_models, "voices": _voices,
+    "llm_models": _llm_models, "voices": _voices, "tts_models": _tts_models,
     "ha_entities": _ha_entities, "ha_domains": _ha_domains, "ha_notify": _ha_notify, "ha_areas": _ha_areas, "discord_users": _discord_users,
 }
 

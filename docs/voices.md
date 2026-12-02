@@ -120,11 +120,13 @@ OpenAI's speech API and reaches ElevenLabs, Gemini, Qwen, Fish Audio and others 
 key in `TTS_API_KEY`. The preset picks ElevenLabs Flash v2.5 (Model `elevenlabs/eleven-flash-v2.5`,
 voice `george`, 24 kHz), a first guess not yet tried through Winston ([plan](plan.md), M6).
 
-Model (`tts.model`) is shown for a hosted voice only; local servers ignore it. Each model has its own
-voices and rate, listed without a key at
-`https://openrouter.ai/api/v1/audio/speech/models/<model>` (Gemini sends 24 kHz, HeyGen 44.1 kHz).
-Set Sample rate to match, or he sounds too fast or too slow. Any other server speaking OpenAI's speech
-API works the same way with its own address, model and voice.
+Model (`tts.model`) is shown for a hosted voice only; local servers ignore it. It lists the
+provider's speech models from `<API address>/audio/speech/models`, each with how many voices it has,
+and Voice lists the picked model's own voices from `/audio/speech/models/<model>`, not the clips in
+`voices/`, which a provider cannot use. Each model has its own rate (Gemini sends 24 kHz, HeyGen
+44.1 kHz): set Sample rate to match, or he sounds too fast or too slow. Any other server speaking
+OpenAI's speech API works the same way with its own address, model and voice; one that lists no
+models leaves Model a text box, and Voice lists the clips as for a local server.
 
 OpenRouter's prices per million characters, which change: ElevenLabs Flash v2.5, v4 Turbo and Turbo
 v2.5 40 USD, v4 80 USD, Qwen3-TTS 20 USD; Gemini 3.8 Flash TTS is priced by tokens. A household that

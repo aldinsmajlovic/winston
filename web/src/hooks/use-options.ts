@@ -6,7 +6,7 @@ import { useDraft } from '@/hooks/use-draft'
 function baseUrl(name: string, config: Config | undefined): string | undefined {
   if (!config) return undefined
   if (name === 'llm_models') return config.llm.base_url
-  if (name === 'voices') return config.tts?.base_url
+  if (name === 'voices' || name === 'tts_models') return config.tts?.base_url
   if (name === 'stt_models') return config.stt?.provider === 'openai_transcription' ? config.stt?.base_url ?? undefined : undefined
   if (name === 'ha_entities' || name === 'ha_domains') {
     const ha = config.providers?.home_assistant
@@ -28,9 +28,9 @@ function engine(name: string, config: Config | undefined): string | undefined {
  * the read tool they must have (extension_tools), the extension and which of its own lists (extension_choices). */
 export type OptionsQuery = { domain?: string; q?: string; tool?: string; extension?: string; choices?: string }
 
-/** llm_models lists the draft model's other sizes. */
+/** llm_models lists the draft model's other sizes; voices, a hosted model's own voices. */
 function model(name: string, config: Config | undefined): string | undefined {
-  return name === 'llm_models' ? config?.llm?.model : undefined
+  return name === 'llm_models' ? config?.llm?.model : name === 'voices' ? config?.tts?.model : undefined
 }
 
 /** hint_words says what the draft's hearing does with the words, so its note follows a pick before Save. */

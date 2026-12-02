@@ -1450,7 +1450,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Live choices for a dropdown: control_hosts, sounds, stt_models, hint_words, memory_topics, extension_tools, extension_choices, llm_models, voices, ha_entities, ha_domains, ha_notify, ha_areas, discord_users */
+        /** Live choices for a dropdown: control_hosts, sounds, stt_models, hint_words, memory_topics, extension_tools, extension_choices, llm_models, voices, tts_models, ha_entities, ha_domains, ha_notify, ha_areas, discord_users */
         get: operations["get_options_api_options__name__get"];
         put?: never;
         post?: never;
