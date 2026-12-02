@@ -3,7 +3,7 @@
 What each release brings, newest first. Winston shows the entries newer than yours on Status before
 you update, and `winston update` prints them after.
 
-## 0.1.31 (unreleased)
+## 0.1.31 (2026-12-02)
 
 - On the Voice page, Hear this voice and Play a sample speak with the model picked, not only the
   voice, so a hosted model's voices play before you save.
