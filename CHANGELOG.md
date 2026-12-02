@@ -3,6 +3,15 @@
 What each release brings, newest first. Winston shows the entries newer than yours on Status before
 you update, and `winston update` prints them after.
 
+## 0.1.31 (unreleased)
+
+- On the Voice page, Hear this voice and Play a sample speak with the model picked, not only the
+  voice, so a hosted model's voices play before you save.
+- The setup wizard flashes Winston's firmware only on a board that says it is a Voice PE. Another
+  ESP32-S3 board is named for what it is, with a warning that flashing erases it and Flash it anyway.
+- A hosted model's list reads row by row: maker and name first, what it can do as labels, then its
+  price per million tokens and context lined up at the right to compare.
+
 ## 0.1.30 (2026-12-02)
 
 - A hosted brain starts at OpenRouter with DeepSeek V4.1 Flash 1017, as hosted speaking and hearing
