@@ -68,6 +68,7 @@ Paths are in the data folder.
 
 | What | Where | Set by |
 | --- | --- | --- |
+| winstond's own log, INFO and up | the terminal, or `journalctl --user -u winston` as a service | `LOGURU_LEVEL=DEBUG` for pipecat's detail, which holds each brain request whole |
 | Each engine subprocess's output | `logs/<engine>.log` | |
 | What the brain's requests did: each failure, the first that worked after one, each Check | `logs/brain.log`, a hosted brain's Log on Brain | |
 | Installing a service's venv (`uv sync`) | `logs/install-<service>.log` | |
