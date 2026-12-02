@@ -34,7 +34,9 @@ a warning mark while something needs you.
   a sentence at a time as the reply streams in. It is off by default and remembered per browser; spoken
   turns are always read aloud.
 - **New conversation** is the round button left of the field. Typed messages form one conversation,
-  which starts fresh after New conversation after (30 min of quiet) and after a settings save.
+  which starts fresh after New conversation after (30 min of quiet) and after a settings save. Every
+  Talk page shows each new conversation as a line across the feed, and a room's says so ("New
+  conversation in the Kitchen"), so one started in another room does not read as this page's.
 - **The line above the field** holds the room picker, which puts this browser in a room with a Voice
   PE box: one conversation and one mic for both ([rooms](rooms.md)). At its right it says what matters
   now, such as "Microphone paused while the Kitchen box has it".

@@ -1165,8 +1165,6 @@ def create_app(cfg: WinstonConfig | None = None, autostart: bool = True) -> Fast
               summary="New conversation: the room's, for every box and screen in it, or the household's typed one")
     async def chat_start_over(m: StartOver):
         await web.start_over((m.room or "").strip() or None)
-        feed.publish(LiveEvent(channel="web", type="tool", call=uuid.uuid4().hex[:12], name="start_over",
-                               status="ok", label=tool_label("start_over", None, "ok")))
         return Ok()
 
     @app.post("/api/speakers/volume", response_model=Ok,

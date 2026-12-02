@@ -135,8 +135,12 @@ function Divider({ children }: { children: ReactNode }) {
   )
 }
 
-/** "New conversation after 30 min of quiet", "New conversation: settings were saved" (channels/web.py). */
-const newConversation = (why: string) => (!why ? 'New conversation' : why.startsWith('after ') ? `New conversation ${why}` : `New conversation: ${why}`)
+/** "New conversation after 30 min of quiet", "New conversation: settings were saved" (channels/web.py), "in the
+ * Kitchen" when it was a room's: every Talk page shows it, so one in another room must not read as this one's. */
+const newConversation = (why: string, room?: string) => {
+  const what = room ? `New conversation in the ${room}` : 'New conversation'
+  return !why ? what : why.startsWith('after ') ? `${what} ${why}` : `${what}: ${why}`
+}
 
 /** A new conversation drawn as a divider: the server's reason, or one started with New conversation. */
 const isDivider = (item: Item) =>
@@ -169,9 +173,9 @@ function Line({ item, marks, time }: { item: Item; marks: Map<string, TurnMark>;
     case 'reply':
       return item.text.trim() ? <p className="max-w-[85%] text-lg/relaxed whitespace-pre-wrap">{item.text.trim()}</p> : null
     case 'tool':
-      return isDivider(item) ? <Divider>New conversation</Divider> : <ToolLine name={item.name} label={item.label} status={item.status} icon={item.icon} />
+      return isDivider(item) ? <Divider>{newConversation('', item.room)}</Divider> : <ToolLine name={item.name} label={item.label} status={item.status} icon={item.icon} />
     case 'conversation':
-      return <Divider>{newConversation(item.text)}</Divider>
+      return <Divider>{newConversation(item.text, item.room)}</Divider>
     case 'error':
       return (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-destructive">

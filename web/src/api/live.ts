@@ -46,7 +46,7 @@ export type Item =
     }
   | { kind: 'error'; id: string; ts: number; text: string }
   | { kind: 'confirm'; id: string; ts: number; label: string; status: NonNullable<LiveEvent['status']>; outcome: string; channel: string }
-  | { kind: 'conversation'; id: string; ts: number; text: string } // a new conversation starts; text says why
+  | { kind: 'conversation'; id: string; ts: number; text: string; room?: string } // a new conversation starts; text says why
   // He spoke up: an announcement (from: who asked, via: '') or an extension's message (from: the extension,
   // via: where it went: speakers, phone, discord, conversation, silent).
   | { kind: 'spoke'; id: string; ts: number; text: string; from: string; via: string; links: { title: string; url: string }[] }
@@ -112,7 +112,7 @@ function apply(feed: Feed, ev: LiveEvent): Feed {
         : { ...feed, items: [...feed.items, tool] }
     }
     case 'conversation':
-      return { ...feed, items: [...feed.items, { kind: 'conversation', id, ts, text: ev.text ?? '' }] }
+      return { ...feed, items: [...feed.items, { kind: 'conversation', id, ts, text: ev.text ?? '', room }] }
     case 'error':
       return { ...feed, items: [...feed.items, { kind: 'error', id, ts, text: ev.text ?? '' }] }
     case 'announcement':

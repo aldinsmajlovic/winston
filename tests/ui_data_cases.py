@@ -133,6 +133,18 @@ check("why a conversation is new", asyncio.run(typed()), [
     ("conversation", "settings were saved"), ("user", "after a save"), ("error", UNREACHABLE)])
 
 
+# Every Talk page shows a New conversation, so it says whose: a room's (the box and screens there) or the
+# household's typed one. Found 2026-12-02: a room's start over was drawn on a page in no room as its own.
+async def started_over() -> list[tuple[str | None, str | None]]:
+    feed, cfg = Feed(), WinstonConfig.model_validate({"llm": {"model": "x"}})
+    chat = WebChat(cfg, feed, Rooms(cfg))
+    await chat.start_over("Kitchen")
+    await chat.start_over(None)
+    return [(e.name, e.room) for e in feed.backlog() if e.type == "tool"]
+
+check("a new conversation says whose", asyncio.run(started_over()), [("start_over", "Kitchen"), ("start_over", None)])
+
+
 # The brain off: its error travels upstream past the printer, which stops waiting, ask raises it, and Talk says
 # why (Discord and `winston talk` say the same words; the box shows its error).
 async def unanswered() -> tuple[bool, list[str | None]]:

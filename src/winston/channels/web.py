@@ -16,7 +16,7 @@ from loguru import logger
 from winston.channels.text import TextSession, error_text, stale
 from winston.core.announce import note
 from winston.config.schema import WinstonConfig
-from winston.core.live import Feed, LiveEvent, LiveObserver
+from winston.core.live import Feed, LiveEvent, LiveObserver, tool_label
 from winston.core.rooms import RoomLink, Rooms, area, key, local_sync
 
 
@@ -118,14 +118,18 @@ class WebChat:
 
     async def start_over(self, room: str | None = None):
         """New conversation on the Talk page: a room's ends for every session in it (its typed one too, at
-        the next message); the household's typed one closes."""
+        the next message); the household's typed one closes. The feed is told whose, since every Talk page
+        shows it: a room's drawn as the household's read as if this page had started over."""
         if room and self.rooms:
             self.rooms.clear(room)
-            return
-        async with self._lock:
-            s = self.sessions.pop(None, None)
-        if s is not None:
-            await s.close()
+        else:
+            room = None
+            async with self._lock:
+                s = self.sessions.pop(None, None)
+            if s is not None:
+                await s.close()
+        self.feed.publish(LiveEvent(channel=self.channel, type="tool", call=uuid.uuid4().hex[:12], name="start_over",
+                                    room=room, status="ok", label=tool_label("start_over", None, "ok")))
 
     async def reset(self, cfg: WinstonConfig | None = None):
         """Close the conversations; the next message starts one with the current config and memory."""
