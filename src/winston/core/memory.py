@@ -88,8 +88,8 @@ def expired(fact: str, today: date | None = None) -> bool:
 
 
 def clean(fact: str) -> str:
-    """One plain line: no newlines, no leading markdown markers."""
-    one = " ".join(fact.split())
+    """One plain line: no newlines or other control characters (a NUL, an escape), no leading markdown markers."""
+    one = " ".join("".join(c if c.isprintable() else " " for c in fact).split())
     return re.sub(r"^[#>\-*\s]+", "", one).strip()
 
 
@@ -513,7 +513,7 @@ def clear_expired(cfg: WinstonConfig) -> list[dict]:
 
 def new_topic(cfg: WinstonConfig, name: str, about: str | None = None) -> str:
     """A new topic file; its name is the file's stem, its title the heading, then its description."""
-    heading = " ".join(name.split()).strip()
+    heading = clean(name)
     stem = re.sub(r"[^a-z0-9]+", "-", heading.lower()).strip("-")
     if not stem:
         raise MemoryEditError("Give the topic a name.")
@@ -610,7 +610,7 @@ def replace_all(cfg: WinstonConfig, topic: str, lines: list[str]) -> list[dict]:
 def rename_topic(cfg: WinstonConfig, topic: str, heading: str, about: str | None = None) -> str:
     """A new title, and the file renamed to match; with about, a new description too. Returns the
     new name."""
-    heading = " ".join(heading.split()).strip()
+    heading = clean(heading)
     stem = re.sub(r"[^a-z0-9]+", "-", heading.lower()).strip("-")
     if topic not in topics(cfg):
         raise MemoryEditError(f"No topic {topic!r}.")

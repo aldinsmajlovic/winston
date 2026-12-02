@@ -95,7 +95,8 @@ On the Assistant page, under What he remembers:
 Each topic is a file in `data/memory/`: `about-you.md`, `home.md`, `plans.md` and `people.md` to start
 with (from `examples/memory/`), and any other `.md` there is a topic too. A file is a `# Title`
 heading, one plain line saying what belongs there (the description; a leading `> ` is allowed), then
-the facts as `- ` lines:
+the facts as `- ` lines. A title, description or fact saved from the page or by him is put on one line
+with no control characters, so none can add a line of its own:
 
 ```markdown
 # Plans

@@ -125,6 +125,11 @@ async def files():
             check(f"a posted {kind} is refused", await post_live(kind), 422)
         check("a posted state is taken", await post_live("state"), 200)
 
+        # A memory topic's title, a fact and a description are one plain line (memory.clean, which the titles now
+        # go through too): a NUL or an escape went into the file and the prompt as sent.
+        from winston.core import memory
+        check("a title keeps no control characters", memory.clean("pets\u0000\u001b[2J\nand more"), "pets [2J and more")
+
         # A config string is capped (schema.STR_MAX): a pasted 5 MB name would go into every request's prompt.
         async def save_name(name: str) -> int:
             return (await c.patch("/api/config?dry_run=true", json={"changes": [
@@ -144,4 +149,4 @@ async def main():
 
 asyncio.run(main())
 finish_checks("api guard: keys go only to their own server, the UI serves only its own files, "
-              "a foreign Host is refused, an odd answer is no 500, config strings are capped, the feed takes only what channels post")
+              "a foreign Host is refused, an odd answer is no 500, config strings are capped, the feed takes only what channels post, titles are plain")
