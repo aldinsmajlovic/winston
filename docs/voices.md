@@ -145,6 +145,9 @@ voice or streaming settings that are not saved yet, which is how the Voice page 
 
 - `voice` is any name the speech server knows. A name with `..`, a leading `/`, a backslash or a NUL
   is refused with a 422 before it reaches the server.
+- `model` speaks with that model instead of `tts.model`. A hosted service's voices belong to its
+  model, so the Voice page sends the unsaved model with the unsaved voice. A local server runs one
+  model and ignores it.
 - `streaming` takes the fields of `tts.streaming` with the same limits; the ones left out are the
   saved values. The whole is checked as the config is (look-ahead shorter than the first chunk), with
   a 422 when it is not.
@@ -163,7 +166,7 @@ restart of speaking before it can be heard.
 ### On the Voice page
 
 - **Hear this voice**, the play button beside Voice, says "Hello, I'm Winston. This is how I sound."
-  (with his configured name, in his reply language) in the voice picked, saved or not.
+  (with his configured name, in his reply language) in the voice and model picked, saved or not.
 - **Stream speech** and **Chunk length** are on the Speaking card for an engine whose command takes
   streaming (the Chatterbox preset). First chunk and Look-ahead are config.yaml only, or a value in
   place of their placeholder in the engine's arguments under How it runs.

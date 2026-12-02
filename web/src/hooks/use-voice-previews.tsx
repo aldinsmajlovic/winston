@@ -69,9 +69,11 @@ export function useVoicePreviews(page: SettingsState): Record<string, ReactNode>
             : 'Speaking is not running yet'
           : undefined))
   const name = draft.assistant?.name || status?.assistant || ''
+  // The draft's model too: a hosted voice is its model's own, and another model refuses it.
+  const model = draft.tts?.model || undefined
   const voice = draft.tts?.voice || undefined
   const { streaming, problem } = draftStreaming(page)
-  const tag = JSON.stringify({ voice, streaming })
+  const tag = JSON.stringify({ model, voice, streaming })
   const heard = sample.heard?.tag === tag ? sample.heard : null
 
   return {
@@ -80,7 +82,7 @@ export function useVoicePreviews(page: SettingsState): Record<string, ReactNode>
         label="Hear this voice"
         playing={hello.playing}
         blocked={blocked}
-        onPlay={() => void hello.play({ text: `Hello, I'm ${name}. This is how I sound.`, voice, line: true })}
+        onPlay={() => void hello.play({ text: `Hello, I'm ${name}. This is how I sound.`, model, voice, line: true })}
         onStop={hello.stop}
       />
     ),
@@ -93,7 +95,7 @@ export function useVoicePreviews(page: SettingsState): Record<string, ReactNode>
           text
           playing={sample.playing}
           blocked={blocked ?? problem}
-          onPlay={() => void sample.play({ text: SAMPLE, voice, streaming, line: true }, tag)}
+          onPlay={() => void sample.play({ text: SAMPLE, model, voice, streaming, line: true }, tag)}
           onStop={sample.stop}
         />
       </span>

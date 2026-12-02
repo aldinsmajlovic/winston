@@ -594,9 +594,11 @@ test('the Voice page plays the unsaved voice and its streaming, and not an unsav
     const status = (await (await route.fetch()).json()) as { engines: { name: string }[] }
     await route.fulfill({ json: { ...status, engines: [...status.engines.filter((e) => e.name !== 'tts'), running] } })
   })
+  let model: string | undefined
   await page.route('**/api/config', async (route) => {
     if (route.request().method() !== 'GET') return route.fallback()
-    const config = (await (await route.fetch()).json()) as { engines: Record<string, { enabled?: boolean }>; assistant: object }
+    const config = (await (await route.fetch()).json()) as { engines: Record<string, { enabled?: boolean }>; assistant: object; tts?: { model?: string } }
+    model = config.tts?.model || undefined
     await route.fulfill({
       json: { ...config, assistant: { ...config.assistant, language: 'Swedish' }, engines: { ...config.engines, tts: { ...config.engines.tts, enabled: true } } },
     })
@@ -613,6 +615,8 @@ test('the Voice page plays the unsaved voice and its streaming, and not an unsav
   await play.click()
   await expect.poll(() => bodies.length).toBe(1)
   expect(bodies[0].voice).toBe('smoke/unsaved_voice')
+  // with the draft's model: a hosted voice is its model's own, and the saved model refuses it
+  expect(bodies[0].model).toBe(model)
   expect(String(bodies[0].text)).toMatch(/^Hello, I'm .+\. This is how I sound\.$/)
   expect(bodies[0].line).toBe(true) // said in his reply language by winstond
 

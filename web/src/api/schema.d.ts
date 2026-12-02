@@ -4343,6 +4343,11 @@ export interface components {
              */
             voice?: string | null;
             /**
+             * Model
+             * @description Speak with this model instead of tts.model: a hosted speech service's, whose voices are its own. A local server runs one and ignores it.
+             */
+            model?: string | null;
+            /**
              * Line
              * @description A line of his own, such as the Voice page's previews: said in his reply language, translated once and kept as code's lines are
              * @default false

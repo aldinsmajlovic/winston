@@ -324,6 +324,10 @@ class SpeakRequest(BaseModel):
     voice: str | None = Field(None, min_length=1, max_length=200,
                               description="Speak in this voice instead of tts.voice (a clip name under the "
                                           "server's voices directory, or a voice the server knows)")
+    model: str | None = Field(None, min_length=1, max_length=200,
+                              description="Speak with this model instead of tts.model: a hosted speech "
+                                          "service's, whose voices are its own. A local server runs one "
+                                          "and ignores it.")
     line: bool = Field(False, description="A line of his own, such as the Voice page's previews: said in his reply "
                                           "language, translated once and kept as code's lines are")
     streaming: SpeakStreaming | None = Field(  # type: ignore[valid-type]
@@ -1292,7 +1296,8 @@ def create_app(cfg: WinstonConfig | None = None, autostart: bool = True) -> Fast
         t = cfg.tts
         voice = s.voice or t.voice
         text = await lines.say(cfg, s.text.strip(), wait=30) if s.line else s.text.strip()
-        body: dict[str, Any] = {"model": t.model, "input": text, "voice": voice,
+        # the draft's model with the draft's voice: a hosted voice belongs to its model (2026-12-02)
+        body: dict[str, Any] = {"model": s.model or t.model, "input": text, "voice": voice,
                                 "response_format": "pcm"}
         headers = {"X-Sample-Rate": str(t.sample_rate), "X-Voice": quote(voice, safe="/._-")}
         eng = cfg.engines.get("tts")
