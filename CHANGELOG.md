@@ -3,6 +3,22 @@
 What each release brings, newest first. Winston shows the entries newer than yours on Status before
 you update, and `winston update` prints them after.
 
+## 0.1.29 (unreleased)
+
+- Safer pages: the web UI serves only its own files, a saved key goes only to the server it was saved
+  for, and a page reached under a name that is not his (DNS rebinding) can no longer read anything.
+- His log keeps INFO and up, so what was said, his memory and his persona no longer go to the journal.
+- A request held for your confirmation tells the conversation how it ended: he no longer says it is
+  still waiting after you declined it.
+- With Home Assistant down he still answers, and says he cannot reach the house, instead of every
+  message failing. A new Home Assistant address or token applies without a restart.
+- Hosted hearing defaults to OpenRouter, as hosted speaking does, and its Model lists the provider's
+  transcription models rather than its chat models.
+- A device's name from Home Assistant can no longer add instructions to his prompt, and a list that
+  cannot be read says why instead of failing.
+- On Talk, a new conversation in another room says which room. On the Voice page, The graphics card
+  is greyed out on a computer without one. A missing key reads as a missing key.
+
 ## 0.1.28 (2026-12-02)
 
 - A hosted voice's Model lists the provider's speech models, and Voice lists the voices of the model
