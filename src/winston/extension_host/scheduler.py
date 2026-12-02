@@ -310,6 +310,11 @@ class Scheduler:
                     events.add(job["trigger"]["event_type"])
         return states, tuple(sorted(events))
 
+    def _target(self) -> tuple[str, str] | None:
+        """Where the events come from and with what: Home Assistant's address and its token now."""
+        ha = self.host.cfg.providers.ha
+        return (ha.url, os.environ.get(ha.token_env, "")) if ha else None
+
     async def _ha_loop(self) -> None:
         delay = 2.0
         while True:
@@ -319,6 +324,7 @@ class Scheduler:
             if ha is None or not os.environ.get(ha.token_env) or not (wants[0] or wants[1]):
                 await asyncio.sleep(3)
                 continue
+            target = self._target()
             url = ha.url.rstrip("/").replace("http", "ws", 1) + "/api/websocket"
             try:
                 async with websockets.connect(url, max_size=2**22) as ws:
@@ -334,7 +340,8 @@ class Scheduler:
                     logger.info(f"Home Assistant events: listening for {'state changes, ' if wants[0] else ''}"
                                 f"{', '.join(wants[1]) or 'no events'}")
                     delay = 2.0
-                    while self._wants() == wants:
+                    # A new address or token (the wizard connecting Home Assistant, Settings) reconnects, no restart.
+                    while self._wants() == wants and self._target() == target:
                         try:
                             raw = await asyncio.wait_for(ws.recv(), 3)
                         except TimeoutError:

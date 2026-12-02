@@ -662,18 +662,18 @@ class VerifyConfig(Model):
 
 class HomeAssistantConfig(Model):
     model_config = section("{brains}", enabled_by="enabled", icon="homeassistant")
-    # winstond listens for announcement events with these at start, so they also restart control
+    # winstond's event connection (extension_host/scheduler.py) follows these as they are saved: no restart of control
     enabled: bool = Field(True, title="Use Home Assistant",
                           description="Its devices as his actions, its sensors and units, and automations that make "
                                       "him speak.",
-                          json_schema_extra=ui(restarts=["{brains}", "control"],
+                          json_schema_extra=ui(restarts=["{brains}"],
                                                help="Off keeps these settings without using them."))
     url: str = Field(title="Address",
-                     json_schema_extra=ui(restarts=["{brains}", "control"],
+                     json_schema_extra=ui(restarts=["{brains}"],
                                           placeholder="http://homeassistant.local:8123"))
     token_env: str = Field("HA_TOKEN", title="Token variable",
                            description="The variable in data/.env that holds the long-lived access token.",
-                           json_schema_extra=ui(hidden=True, restarts=["{brains}", "control"],
+                           json_schema_extra=ui(hidden=True, restarts=["{brains}"],
                                                 secret=secret("HA_TOKEN", "Access token",
                                                               "In Home Assistant: your profile, Security, Long-lived "
                                                               "access tokens. Use an administrator account.")))

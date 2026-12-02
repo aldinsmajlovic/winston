@@ -35,7 +35,8 @@ Every announcement and where it went is in `logs/announcements.jsonl` in the dat
 ### From a Home Assistant automation
 
 Fire the event. winstond is subscribed over Home Assistant's websocket, the one connection its
-extension triggers use too, so nothing listens on the LAN.
+extension triggers use too, so nothing listens on the LAN. A new address or token, saved in setup or
+on the Home Assistant page, moves the connection at once, without a restart.
 
 ```yaml
 actions:

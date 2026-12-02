@@ -589,9 +589,36 @@ async def run(ha_port: int, api_port: int, llm_runner, llm_seen):
         expect("no extension process left behind", not alive, alive)
 
 
+async def ha_moved():
+    """Home Assistant's event connection follows a saved address or token: no restart of winstond. Found
+    2026-12-02 as restarts still listed after setup's Finish, which had just connected Home Assistant."""
+    from types import SimpleNamespace
+
+    from fake_ha import FakeHA
+    from winston.config.schema import WinstonConfig
+    from winston.extension_host.scheduler import Scheduler
+
+    def at(port: int) -> WinstonConfig:
+        return WinstonConfig.model_validate({"llm": {"model": "x"}, "providers": {"home_assistant": {
+            "url": f"http://127.0.0.1:{port}", "token_env": "T_EVENTS"}}})
+    a, b = free_port(), free_port()
+    async with FakeHA(a, seed="home") as one, FakeHA(b, seed="home") as two:
+        os.environ["T_EVENTS"] = one.token
+        sch = Scheduler(SimpleNamespace(cfg=at(a)), None)
+        sch._wants = lambda: (False, ("winston_announce",))
+        loop = asyncio.create_task(sch._ha_loop())
+        try:
+            expect("it listens at the saved address", await until(lambda: asyncio.sleep(0, result=bool(one.subscribers)), 10))
+            sch.host.cfg = at(b)
+            expect("a new address is followed, no restart", await until(lambda: asyncio.sleep(0, result=bool(two.subscribers)), 10))
+        finally:
+            loop.cancel()
+
+
 if __name__ == "__main__":
     scheduling()
     signatures()
+    asyncio.run(ha_moved())
     try:
         asyncio.run(main())
     finally:
