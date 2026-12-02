@@ -36,7 +36,7 @@ def _strings(*values: str) -> bytes:
 
 class FakeBox:
     def __init__(self, networks: list[Net], password: str, address: str,
-                 firmware: tuple[str, str] = ("Home Assistant Voice PE", "25.10.0"), answer: bool = True):
+                 firmware: tuple[str, str] = ("Nabu Casa.Home Assistant Voice PE", "25.10.0"), answer: bool = True):
         self.networks, self.password, self.address, self.firmware = networks, password, address, firmware
         self.master, slave = os.openpty()
         self.port = os.ttyname(slave)

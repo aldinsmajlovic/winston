@@ -4,9 +4,9 @@ release served over HTTP as GitHub lays it out, a fake `uvx` that records how es
 the box's ESPHome API, and tests/fake_ha.py with the box's old ESPHome entry.
 
 Found by its USB id; the firmware downloaded, checked and flashed with esptool as the release pins it, with
-progress; one that does not match its SHA256SUMS refused before esptool runs; the port left alone while it
-flashes; the box reached by its MAC, or said to be unreachable; Home Assistant's entry for it found and
-disabled.
+progress; one that does not match its SHA256SUMS refused before esptool runs; a board that has not named itself a
+Voice PE left alone unless flashed anyway; the port left alone while it flashes; the box reached by its MAC, or
+said to be unreachable; Home Assistant's entry for it found and disabled.
 
     uv run python tests/room_box_cases.py
 """
@@ -229,14 +229,14 @@ async def flashed(port: str) -> tuple[list[int], room_box.Flash, set[int]]:
 
 async def main():
     global box
-    box = FakeBox([Net("Home", -50)], PW, "127.0.0.1", firmware=("Home Assistant Voice PE", "25.10.0"))
+    box = FakeBox([Net("Home", -50)], PW, "127.0.0.1", firmware=("Nabu Casa.Home Assistant Voice PE", "25.10.0"))
     room_box.SYS_TTY = sysfs(box.port)
     os.environ["WINSTON_RELEASES"] = release_server()
     args = fake_uvx()
 
     check("found by its USB id, not other serial ports", room_box.find(), [box.port])
     ports, info = await room_box.probe()
-    check("asked what it runs", (ports, info.firmware if info else None), ([box.port], "Home Assistant Voice PE"))
+    check("asked what it runs", (ports, info.firmware if info else None), ([box.port], room_box.VOICE_PE))
 
     try:
         await room_box.firmware("0.0.9")
@@ -265,6 +265,24 @@ async def main():
           (f"The user he runs as may not open {box.port}. Run `winston setup` again, then restart his computer.",
            False, False))
 
+    # The USB id is any Espressif board's: one that has not named itself a Voice PE is flashed only anyway.
+    def refused() -> str:
+        try:
+            room_box.start_flash(box.port)
+            return "no error"
+        except room_box.BoxError as e:
+            return str(e)
+    room_box._seen.clear()                      # not asked yet, or no answer: a bare board, or one flashed halfway
+    check("a board that has not said what it is, left alone", (refused(), args.exists()),
+          (f"The board on {box.port} has not said what it is, so nothing was flashed.", False))
+    box.firmware = ("ESPHome", "2026.11.1")
+    await room_box.probe()
+    check("a board on other firmware, left alone", (refused(), args.exists()),
+          (f"The board on {box.port} runs ESPHome, not a Voice PE's firmware, so nothing was flashed.", False))
+    box.firmware = (room_box.VOICE_PE, "25.10.0")
+    room_box._seen.clear()
+    await room_box.probe()
+
     seen, f, probed = await flashed(box.port)
     check("progress, then done", (40 in seen, f.stage, f.percent, f.error), (True, "done", 100, ""))
     check("the port left to esptool while it writes", probed, {0})
@@ -273,7 +291,8 @@ async def main():
            str(tmp / "cache/winston/firmware" / f"voice-pe-winston-{VERSION}.factory.bin")])
     check("esptool's output unbuffered, for its progress through the pipe",
           Path(f"{args}-unbuffered").read_text(), "1")
-    check("one flash at a time", isinstance(room_box.start_flash(box.port), room_box.Flash), True)
+    check("not asked since the flash, so flashed again only anyway",
+          isinstance(room_box.start_flash(box.port, anyway=True), room_box.Flash), True)
     try:
         room_box.start_flash(box.port)
         twice = "no error"
@@ -438,7 +457,8 @@ async def api():
                   ["brain", "home_assistant", "who", "box"])
             state = (await c.get("/api/setup/box")).json()
             check("a box found and asked", (state["ports"], state["info"], state["flash"]),
-                  ([box.port], {"firmware": "Home Assistant Voice PE", "version": "25.10.0", "winston": False}, None))
+                  ([box.port], {"firmware": room_box.VOICE_PE, "version": "25.10.0", "winston": False,
+                                 "voice_pe": True}, None))
             check("a port not found is refused", (await c.post("/api/setup/box/flash", json={"port": "/dev/ttyS0"})).status_code, 404)
             r = await c.post("/api/setup/box/flash", json={"port": box.port})
             check("flashing", (r.status_code, r.json()["stage"]), (200, "downloading"))

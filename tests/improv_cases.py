@@ -39,7 +39,7 @@ async def main():
                   PW, "127.0.0.1")
     async with improv.Box(box.port) as b:
         check("device info", await b.info(),
-              improv.Info("Home Assistant Voice PE", "25.10.0", "ESP32-S3", "home-assistant-voice-0a1b2c"))
+              improv.Info("Nabu Casa.Home Assistant Voice PE", "25.10.0", "ESP32-S3", "home-assistant-voice-0a1b2c"))
         nets = await b.scan()
         check("networks, strongest first, one per name", [(n.ssid, n.rssi, n.secured) for n in nets],
               [("Home", -50, True), ("Cafe", -60, False), ("Neighbour", -80, True)])

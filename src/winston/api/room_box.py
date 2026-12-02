@@ -29,7 +29,8 @@ from winston.config.schema import WinstonConfig
 from winston.providers import improv
 
 SYS_TTY = Path(os.environ.get("WINSTON_SYS_TTY", "/sys/class/tty"))     # elsewhere for the checks
-USB_ID = ("303a", "1001")                                               # Espressif USB JTAG/serial
+USB_ID = ("303a", "1001")                   # Espressif's USB JTAG/serial: a Voice PE, or any board like it
+VOICE_PE = "Nabu Casa.Home Assistant Voice PE"          # what a Voice PE names its firmware over Improv, Winston's too
 ESPTOOL = "esptool@5.6.0"
 START_SECS = 20             # for the box to answer again after the flash resets it
 REACH_SECS = 10
@@ -139,13 +140,18 @@ async def firmware(version: str = __version__, progress: Flash | None = None) ->
     return path
 
 
-def start_flash(port: str) -> Flash:
-    """Flashes the box on `port` in the background; FLASH says how far it is."""
+def start_flash(port: str, anyway: bool = False) -> Flash:
+    """Flashes the box on `port` in the background; FLASH says how far it is. A board that has not named itself
+    a Voice PE over Improv (probe) is flashed only `anyway`: the USB id is any Espressif board's, and the flash erases it."""
     global FLASH
     if FLASH and FLASH.stage not in ("done", "error"):
         raise BoxError("The box is being flashed already.")
     if not os.access(port, os.R_OK | os.W_OK):         # not in the serial group yet: before any download
         raise BoxError(improv.DENIED.format(port=port))
+    if not anyway and (seen := _seen.get(port)) is None:
+        raise BoxError(f"The board on {port} has not said what it is, so nothing was flashed.")
+    if not anyway and seen.firmware != VOICE_PE:
+        raise BoxError(f"The board on {port} runs {seen.firmware}, not a Voice PE's firmware, so nothing was flashed.")
     FLASH = Flash(port)
     task = asyncio.create_task(_flash(FLASH))
     _tasks.add(task)

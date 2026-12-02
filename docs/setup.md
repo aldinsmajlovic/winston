@@ -378,7 +378,11 @@ by default, without asking.
 1. **Plug a Voice PE into his computer with USB-C.** Until one is there the step says "Waiting for a
    Voice PE on USB-C." and looks again every 2 s. Winston finds it by its USB id (Espressif's
    303a:1001, read from sysfs) and asks it over Improv Serial what it runs ("Found a Voice PE on
-   /dev/ttyACM0, running Home Assistant Voice PE 25.10.0.").
+   /dev/ttyACM0, running firmware 25.10.0."). That USB id is any ESP32-S3 board's, so a board that does
+   not name itself a Voice PE ("Found a board on /dev/ttyACM0 running ESPHome 2026.11.1, not a Voice
+   PE."), or says nothing, as a Voice PE whose flash stopped halfway does, gets a warning instead, and
+   its button is Flash it anyway: Winston's firmware works only on a Voice PE, and flashing erases the
+   board.
 2. **Put Winston's firmware on it.** Winston downloads the firmware of the release he came from
    ("Okay Winston", see [Voice PE](voice-pe.md#winstons-firmware-okay-winston)) and checks it against
    the release's `SHA256SUMS`: a file that does not match is refused before anything is written. He

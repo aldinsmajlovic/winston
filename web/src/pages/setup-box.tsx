@@ -61,19 +61,26 @@ export function BoxStep({ page, next }: Props) {
 
 type FirmwareProps = { port: string; state: SetupBox; onStarted: () => void; onKeep: () => void; onSkip: () => void; busy: boolean }
 
-/** What the box runs, then Put Winston's firmware on it, with the flash's progress or why it stopped. */
+/** What the box runs, then Put Winston's firmware on it, with the flash's progress or why it stopped. The USB id
+ * is any Espressif board's: one that has not named itself a Voice PE gets a warning and Flash it anyway. */
 function Firmware({ port, state, onStarted, onKeep, onSkip, busy }: FirmwareProps) {
   const start = $api.useMutation('post', '/api/setup/box/flash', OWN_ERRORS)
   const flash = state.flash?.port === port ? state.flash : null
   const running = !!flash && flash.stage !== 'done' && flash.stage !== 'error'
   const info = state.info
-  const go = () => start.mutate({ body: { port } }, { onSuccess: onStarted })
+  const voicePe = !!info?.voice_pe
+  const found = voicePe
+    ? `Found a Voice PE on ${port}, running firmware ${info.version}.`
+    : info
+      ? `Found a board on ${port} running ${info.firmware} ${info.version}, not a Voice PE.`
+      : `Found a board on ${port} that has not said what it runs.`
+  const go = () => start.mutate({ body: { port, anyway: !voicePe } }, { onSuccess: onStarted })
   return (
     <>
       <Card>
         <CardHeader>
           <CardTitle>Its firmware</CardTitle>
-          <CardDescription>{`Found a Voice PE on ${port}${info ? `, running ${info.firmware} ${info.version}` : ''}.`}</CardDescription>
+          <CardDescription>{found}</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           {info?.winston && !running ? <StatusLine tone="ok">It already runs Winston&apos;s firmware.</StatusLine> : null}
@@ -85,7 +92,14 @@ function Firmware({ port, state, onStarted, onKeep, onSkip, busy }: FirmwareProp
           ) : null}
           {flash?.stage === 'error' ? <StatusLine tone="error">{flash.error}</StatusLine> : null}
           {start.error ? <StatusLine tone="error">{errorText(start.error)}</StatusLine> : null}
-          {!running ? (
+          {!voicePe && !running ? (
+            <StatusLine tone="warning">
+              {info
+                ? "Winston's firmware works only on a Voice PE. Flashing erases what this board runs."
+                : "It may be a Voice PE whose flash stopped halfway, or another board. Winston's firmware works only on a Voice PE, and flashing erases the board."}
+            </StatusLine>
+          ) : null}
+          {voicePe && !running ? (
             <p className="text-sm text-muted-foreground">Flashing erases the box, its Wi-Fi and its key included. Winston gives it a new key once it is on Wi-Fi.</p>
           ) : null}
           {info?.winston && !running ? (
@@ -98,7 +112,7 @@ function Firmware({ port, state, onStarted, onKeep, onSkip, busy }: FirmwareProp
         </CardContent>
       </Card>
       <StepActions
-        label={info?.winston ? 'Continue' : flash?.stage === 'error' ? 'Try again' : "Put Winston's firmware on it"}
+        label={info?.winston ? 'Continue' : !voicePe ? 'Flash it anyway' : flash?.stage === 'error' ? 'Try again' : "Put Winston's firmware on it"}
         busy={busy || running || start.isPending}
         onClick={info?.winston ? onKeep : go}
         onSkip={onSkip}

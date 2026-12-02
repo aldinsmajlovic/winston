@@ -229,6 +229,26 @@ test('the wizard renames him without asking, and his personality follows as on t
   expect(errors).toEqual([])
 })
 
+test('a board with a Voice PE\'s USB id that is not one: a warning, and flashed only anyway', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  startSetup({ brain: 'done', home_assistant: 'done', who: 'done' })
+  const port = '/dev/ttyACM0'
+  const asked: unknown[] = []
+  await page.route('**/api/setup/box', (r) => r.fulfill({ json: { ports: [port], info: { firmware: 'ESPHome', version: '2026.11.1', winston: false, voice_pe: false }, flash: null } }))
+  await page.route('**/api/setup/box/flash', (r) => {
+    asked.push(r.request().postDataJSON())
+    return r.fulfill({ json: { port, stage: 'downloading', percent: 0, error: '' } })
+  })
+  await page.goto('/setup/box')
+  await expect(page.getByText(`Found a board on ${port} running ESPHome 2026.11.1, not a Voice PE.`)).toBeVisible()
+  await expect(page.getByText("Winston's firmware works only on a Voice PE. Flashing erases what this board runs.")).toBeVisible()
+  await expect(page.getByRole('button', { name: "Put Winston's firmware on it" })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Flash it anyway' }).click()
+  await expect.poll(() => asked).toEqual([{ port, anyway: true }])
+  expect(errors).toEqual([])
+})
+
 test('a room box added when Home Assistant does not take its key: said, and the wizard goes on', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -239,7 +259,7 @@ test('a room box added when Home Assistant does not take its key: said, and the 
   const port = '/dev/ttyACM0'
   const refused = "Home Assistant did not ask for the box's key within 30 s. Check that it reaches the box (port 6053)."
   const shared: unknown[] = []
-  await page.route('**/api/setup/box', (r) => r.fulfill({ json: { ports: [port], info: { firmware: 'Home Assistant Voice PE', version: '25.10.0', winston: false }, flash: { port, stage: 'done', percent: 100, error: '' } } }))
+  await page.route('**/api/setup/box', (r) => r.fulfill({ json: { ports: [port], info: { firmware: 'Nabu Casa.Home Assistant Voice PE', version: '25.10.0', winston: false, voice_pe: true }, flash: { port, stage: 'done', percent: 100, error: '' } } }))
   await page.route('**/api/setup/box/networks', (r) => r.fulfill({ json: [{ ssid: 'Home', rssi: -50, secured: true }] }))
   await page.route('**/api/setup/box/wifi', (r) => r.fulfill({ json: { host: '192.0.2.50', mac: '00:00:00:00:00:01', key_env: 'VOICE_PE_KEY_000001', ha: true, ha_entry: { entry_id: 'entry_box', title: 'Home Assistant Voice 0a1b2c', disabled: false } } }))
   await page.route('**/api/setup/box/ha-share', (r) => {

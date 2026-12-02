@@ -217,6 +217,7 @@ class BoxInfo(BaseModel):
     firmware: str = Field(description="What the box runs, as it names it")
     version: str
     winston: bool = Field(description="It runs Winston's firmware already")
+    voice_pe: bool = Field(description="It names itself a Voice PE; any other board is flashed only when asked anyway")
 
 
 class FlashState(BaseModel):
@@ -227,13 +228,17 @@ class FlashState(BaseModel):
 
 
 class SetupBox(BaseModel):
-    ports: list[str] = Field(description="The Voice PEs plugged into this computer by USB, as /dev paths")
+    ports: list[str] = Field(description="The boards with a Voice PE's USB id plugged into this computer, as /dev paths")
     info: BoxInfo | None = Field(description="What the first of them runs, when it answered")
     flash: FlashState | None = Field(description="The last flash, or one under way")
 
 
 class BoxPort(BaseModel):
     port: str
+
+
+class BoxFlash(BoxPort):
+    anyway: bool = Field(False, description="Flash it though it has not named itself a Voice PE")
 
 
 class BoxNetwork(BaseModel):
@@ -1033,13 +1038,14 @@ def create_app(cfg: WinstonConfig | None = None, autostart: bool = True) -> Fast
         f = usb_box.FLASH
         return SetupBox(ports=ports, flash=f and FlashState(**dataclasses.asdict(f)),
                         info=info and BoxInfo(firmware=info.firmware, version=info.version,
-                                              winston=info.version.endswith("-winston")))
+                                              winston=info.version.endswith("-winston"),
+                                              voice_pe=info.firmware == usb_box.VOICE_PE))
 
     @app.post("/api/setup/box/flash", response_model=FlashState,
               summary="Put Winston's firmware from this release on the box, in the background")
-    async def setup_box_flash(body: BoxPort):
+    async def setup_box_flash(body: BoxFlash):
         try:
-            return FlashState(**dataclasses.asdict(usb_box.start_flash(box_port(body.port))))
+            return FlashState(**dataclasses.asdict(usb_box.start_flash(box_port(body.port), body.anyway)))
         except usb_box.BoxError as e:
             raise HTTPException(409, str(e)) from None
 

@@ -1742,6 +1742,17 @@ export interface components {
              */
             text?: string;
         };
+        /** BoxFlash */
+        BoxFlash: {
+            /** Port */
+            port: string;
+            /**
+             * Anyway
+             * @description Flash it though it has not named itself a Voice PE
+             * @default false
+             */
+            anyway?: boolean;
+        };
         /** BoxInfo */
         BoxInfo: {
             /**
@@ -1756,6 +1767,11 @@ export interface components {
              * @description It runs Winston's firmware already
              */
             winston: boolean;
+            /**
+             * Voice Pe
+             * @description It names itself a Voice PE; any other board is flashed only when asked anyway
+             */
+            voice_pe: boolean;
         };
         /** BoxJoined */
         BoxJoined: {
@@ -4240,7 +4256,7 @@ export interface components {
         SetupBox: {
             /**
              * Ports
-             * @description The Voice PEs plugged into this computer by USB, as /dev paths
+             * @description The boards with a Voice PE's USB id plugged into this computer, as /dev paths
              */
             ports: string[];
             /** @description What the first of them runs, when it answered */
@@ -5903,7 +5919,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["BoxPort"];
+                "application/json": components["schemas"]["BoxFlash"];
             };
         };
         responses: {
