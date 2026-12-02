@@ -3,6 +3,11 @@
 What each release brings, newest first. Winston shows the entries newer than yours on Status before
 you update, and `winston update` prints them after.
 
+## 0.1.27 (unreleased)
+
+- In the setup wizard, picking a hosted service for Speaking or Hearing asks for its address, key and
+  model, as the Voice page does.
+
 ## 0.1.26 (2026-12-02)
 
 - A hosted brain's Model on the Brain page lists the provider's models to search. On OpenRouter each

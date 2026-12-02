@@ -41,6 +41,8 @@ const OWN_CARDS = ['thinking', 'sampling']
 const CONTROL = ['control']
 const ASSISTANT = ['assistant']
 const TTS = ['tts']
+// A hosted voice's or hearing's address, key and model: Runs on cannot know them, so the card asks.
+const HOSTED = ['base_url', 'api_key_env', 'model']
 const KINDS: Kind[] = ['llm', 'tts', 'stt']
 const LOCAL = ['127.0.0.1', 'localhost', '::1']
 
@@ -289,7 +291,11 @@ function BrainStep({ page, presets, next }: StepProps) {
             <SectionForm page={page} path={LLM} omit={[...OWN_CARDS, ...runsHere('llm', page.value)]} />
           </SlotCard>
         ) : (
-          <SlotCard key={kind} page={page} kind={kind} title={title} presets={presets[kind]} setup />
+          <SlotCard key={kind} page={page} kind={kind} title={title} presets={presets[kind]} setup>
+            {presets[kind].find((p) => p.id === matchPreset(kind, page.value, presets[kind]))?.way === 'hosted' ? (
+              <SectionForm page={page} path={[kind]} omit={allBut(page.schema, [kind], HOSTED)} />
+            ) : null}
+          </SlotCard>
         ),
       )}
       <MemoryBar page={page} presets={presets} recommend />

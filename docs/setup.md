@@ -282,7 +282,7 @@ The profile's picks, preselected, in one card, **Picked for his computer**: what
 speaking and hearing, each with what it still downloads and **Change**, then what is downloaded in all
 against the free space ("24.2 GB to download in all, 312 GB free."), and a warning when it does not fit.
 Change opens that pick's card from the Brain and Voice pages under it (Runs on, the brain's model and
-its own settings), and Done closes it. How it runs is left out: every pick here is a preset, and the
+its own settings, a hosted voice's or hearing's address, key and model), and Done closes it. How it runs is left out: every pick here is a preset, and the
 Brain and Voice pages keep it for later.
 
 A **Graphics memory** bar (**Computer memory** without a graphics card) sits under the picks, and
