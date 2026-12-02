@@ -28,6 +28,10 @@ Winston may already be running from an earlier session; check `winston status` f
 
 ## Rules
 
+- A request or suggestion is a goal for a finished product, not a patch to apply. Before building, work out
+  what it implies: how a person would use it, the whole lifecycle around it (for a script: start, is it on,
+  stop, undo, repeat, failure), edge cases, what the end goal is and what is missing next to it. A bug report
+  is a symptom of such a gap, never a single case to patch. Present the design and build order first.
 - The plan is a default, not a contract. Before installing any model or library, re-check it still
   exists and is supported; log every deviation in `docs/decisions.md` as one line: date, what, why.
 - A milestone or track step is done when its acceptance check passes on hardware, not before.
