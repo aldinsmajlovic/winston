@@ -85,6 +85,24 @@ def _secret(name: str | None) -> str:
     return os.environ.get(name, "") if name else ""
 
 
+def _same_server(a: str | None, b: str | None) -> bool:
+    """Whether two addresses reach one server: scheme, host and port."""
+    try:
+        pa, pb = urlparse(a or ""), urlparse(b or "")
+        ports = {"http": 80, "https": 443}
+        return bool(pa.hostname) and (pa.scheme, pa.hostname, pa.port or ports.get(pa.scheme)) == \
+            (pb.scheme, pb.hostname, pb.port or ports.get(pb.scheme))
+    except ValueError:                                                  # a port that is no number
+        return False
+
+
+def _key_for(env: str | None, saved: str | None, url: str) -> str:
+    """A saved key, only for the server it was saved for. An option list may be asked about any address (an
+    unsaved draft), and a GET can come from any web page the browser has open: an <img> pointed at
+    /api/options/llm_models?base_url=<theirs> would otherwise hand them the key."""
+    return _secret(env) if _same_server(saved, url) else ""
+
+
 def _control_hosts(cfg: WinstonConfig, params: dict) -> Options:
     """Who can open the web UI, in his words; the field still takes a typed address."""
     return Options(name="control_hosts", choices=[Choice(value="127.0.0.1", label="Only his computer"),
@@ -108,7 +126,7 @@ async def _stt_models(cfg: WinstonConfig, params: dict) -> Options:
     """A speech-to-text server's models (base_url, the draft's or the saved one), else onnx-asr's for Parakeet."""
     saved = cfg.stt.base_url if cfg.stt.provider == "openai_transcription" else None
     if url := (params.get("base_url") or saved or "").rstrip("/"):
-        headers = {"Authorization": f"Bearer {key}"} if (key := _secret(cfg.stt.api_key_env)) else {}
+        headers = {"Authorization": f"Bearer {key}"} if (key := _key_for(cfg.stt.api_key_env, saved, url)) else {}
         try:
             async with httpx.AsyncClient(timeout=TIMEOUT) as c:
                 r = await c.get(url + "/models", headers=headers)
@@ -381,7 +399,7 @@ async def _llm_models(cfg: WinstonConfig, params: dict) -> Options:
     share = await vllm_share(engine) if kind == "vllm" else None
     local = _downloaded_choices(kind, cache, share) if kind else []
     sizes = {c.value: c for c in local if not c.disabled}
-    key = _secret(cfg.llm.api_key_env)
+    key = _key_for(cfg.llm.api_key_env, cfg.llm.base_url, url)
     # Claude's API (saved, or the draft's address) takes its key in its own header, and lists 20 models a page.
     claude = cfg.llm.provider == "anthropic" or urlparse(url).hostname == "api.anthropic.com"
     headers = ({"x-api-key": key, "anthropic-version": "2023-06-01"} if claude else
@@ -679,10 +697,10 @@ def _speech_voices(m: dict) -> list[str]:
 
 async def _speech_get(cfg: WinstonConfig, path: str, params: dict):
     """GET a path under the speech server's API address (the draft's or the saved one), with its key if set."""
-    key = _secret(cfg.tts.api_key_env)
+    url = (params.get("base_url") or cfg.tts.base_url).rstrip("/")
+    key = _key_for(cfg.tts.api_key_env, cfg.tts.base_url, url)
     async with httpx.AsyncClient(timeout=TIMEOUT) as c:
-        r = await c.get((params.get("base_url") or cfg.tts.base_url).rstrip("/") + path,
-                        headers={"Authorization": f"Bearer {key}"} if key else None)
+        r = await c.get(url + path, headers={"Authorization": f"Bearer {key}"} if key else None)
     r.raise_for_status()
     return r.json()
 
@@ -783,6 +801,9 @@ async def _ha_states(cfg: WinstonConfig, params: dict) -> tuple[list[dict], str]
     url = params.get("base_url") or (cfg.providers.ha.url if _ha(cfg) else "")
     if not url:
         raise HAUnset(_ha_unset(cfg))
+    saved = cfg.providers.home_assistant
+    if not _same_server(saved.url if saved else None, url):            # the saved token is for that one only
+        raise HAUnset("Save the new address first: his token goes only to the Home Assistant it was made for.")
     ha = HomeAssistant(cfg, url)
     return await ha.get("/api/states"), ha.url
 

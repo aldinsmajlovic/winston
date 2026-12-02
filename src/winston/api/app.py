@@ -1991,8 +1991,10 @@ def create_app(cfg: WinstonConfig | None = None, autostart: bool = True) -> Fast
         async def ui(path: str):
             if path.startswith("api/"):
                 raise HTTPException(404)
-            f = dist / path
-            return FileResponse(f if path and f.is_file() else dist / "index.html")
+            # Resolved and kept inside dist: `dist / "/etc/passwd"` is /etc/passwd, and `..%2f` climbs out.
+            f = (dist / path).resolve()
+            inside = path and f.is_relative_to(dist.resolve()) and f.is_file()
+            return FileResponse(f if inside else dist / "index.html")
 
     return app
 

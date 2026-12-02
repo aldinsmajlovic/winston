@@ -202,6 +202,11 @@ Config names variables; `data/.env` holds them.
   environment. Only for a name a secret field holds or defaults to, only on a loopback winstond, and
   only from a loopback client with a localhost Host header and a JSON body. Each write is logged by
   name.
+- A saved key goes only to the server it was saved for (scheme, host and port). An option list asked
+  about another address, a draft (`/api/options/llm_models?base_url=...`), asks it without the key, and
+  Home Assistant's lists say to save the new address first: any web page can make the browser send
+  that GET.
+- The web UI's fallback route serves only files under `web/dist`; any other path gets the UI.
 
 ### Signing in to an account
 
