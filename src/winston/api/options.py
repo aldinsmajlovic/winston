@@ -141,7 +141,7 @@ async def _stt_models(cfg: WinstonConfig, params: dict) -> Options:
             return Options(name="stt_models", source=url, choices=[
                 Choice(value=m["id"], label=m.get("name") or m["id"], group=group) for m in models])
         except Exception as e:                                          # noqa: BLE001
-            return Options(name="stt_models", source=f"Can't reach the hearing server: {failure_words(e)}", ok=False,
+            return Options(name="stt_models", source=f"Can't list the hearing server's models: {failure_words(e)}", ok=False,
                            choices=[Choice(value=cfg.stt.model, label=cfg.stt.model)])
     try:
         from onnx_asr.loader import AsrNames
@@ -423,7 +423,7 @@ async def _llm_models(cfg: WinstonConfig, params: dict) -> Options:
                          key=lambda c: (c.disabled, c.value))
         source, ok = url, True
     except Exception as e:                                              # noqa: BLE001
-        source, ok = f"Can't reach the brain's server: {failure_words(e)}", False
+        source, ok = f"Can't list the brain's models: {failure_words(e)}", False
     here = {c.value for c in running}
     choices = running + [c for c in local if c.value not in here]
     have = {c.value for c in choices}

@@ -63,7 +63,7 @@ def failure_words(e: BaseException) -> str:
     if isinstance(e, (TimeoutError, httpx.TimeoutException)):
         return "it did not answer in time"
     if status := getattr(getattr(e, "response", None), "status_code", None):
-        return f"it answered {status}"
+        return f"its key is missing or wrong (it answered {status})" if status in (401, 403) else f"it answered {status}"
     if "Connect" in type(e).__name__:
         return "nothing answered at that address"
     return str(e) or type(e).__name__

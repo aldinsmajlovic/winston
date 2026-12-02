@@ -99,6 +99,9 @@ check("why it was unreachable", [failure_words(e) for e in (
     PermissionError("it refused its token (401)"), KeyError())], [
     "it did not answer in time", "it did not answer in time", "it answered 502", "nothing answered at that address",
     "it refused its token (401)", "KeyError"])
+# A server that wants a key was reached: found 2026-12-02 as "Can't reach the brain's server: it answered 401".
+no_key = httpx.HTTPStatusError("x", request=request, response=httpx.Response(401, request=request))
+check("a refused key is said as one", failure_words(no_key), "its key is missing or wrong (it answered 401)")
 
 
 # A typed conversation that starts afresh says why, before the message that starts it.

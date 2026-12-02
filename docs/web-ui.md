@@ -403,10 +403,10 @@ modes: a setting is on its page or, for what nobody sets by hand, only in config
 
 ### Choices filled for you
 
-Anything a machine already knows is a searchable dropdown filled from `/api/options/{name}`, and a
-typed value still works when the list is empty. A list that cannot be fetched (no token yet, the server
-down, an answer of a shape it does not expect, such as another server at Home Assistant's address) leaves
-a plain text box with the reason in a line under it.
+Anything a machine already knows is a searchable dropdown filled from `/api/options/{name}`, and a typed
+value still works when the list is empty. A list that cannot be fetched (no token yet, a key missing or
+refused, the server down, an answer of a shape it does not expect, such as another server at Home
+Assistant's address) leaves a plain text box with the reason in a line under it.
 
 | Field | Filled from |
 | --- | --- |
