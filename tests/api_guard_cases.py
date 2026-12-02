@@ -1,7 +1,8 @@
-"""Two holes a web page could use (docs/architecture.md, Keys): an option list asked about another address
+"""Three holes a web page could use (docs/architecture.md, Keys): an option list asked about another address
 (`/api/options/llm_models?base_url=...`) must not send it the key saved for the brain, voice, hearing or
 Home Assistant, since any page can make the browser GET that; and the web UI's fallback route must serve
-only files under web/dist, never `//etc/passwd` or `/..%2f..`. A recording server on two ports stands in
+only files under web/dist, never `//etc/passwd` or `/..%2f..`; and no request, read or write, may be
+addressed to a public name (DNS rebinding). A recording server on two ports stands in
 for the saved server and someone else's; nothing reaches the network.
 
     uv run python tests/api_guard_cases.py
@@ -96,6 +97,16 @@ async def files():
             check(f"{path} stays inside dist", (await body(path)) in ("<html>ui</html>", "Not Found",
                                                                        '{"detail":"Not Found"}'), True)
 
+        # DNS rebinding: a page on evil.example whose name now resolves to this computer. Reads are refused
+        # as writes are, so it cannot read config, memory or the live feed as its own.
+        async def status(path: str, host: str) -> int:
+            return (await c.get(path, headers={"Host": host})).status_code
+        for path in ("/api/health", "/api/config", "/api/memory", "/api/live", "/", "/favicon.svg"):
+            check(f"{path} refused under a foreign name", await status(path, "evil.example:8700"), 403)
+        for host in ("localhost:8700", "127.0.0.1:8700", "[::1]:8700", "192.168.1.20:8700", "winston:8700",
+                     "winston.local:8700", "winston.lan", "winston.home.arpa"):
+            check(f"{host} is served", await status("/api/health", host), 200)
+
 
 async def main():
     await keys()
@@ -103,4 +114,5 @@ async def main():
 
 
 asyncio.run(main())
-finish_checks("api guard: keys go only to their own server, the UI serves only its own files")
+finish_checks("api guard: keys go only to their own server, the UI serves only its own files, "
+              "a foreign Host is refused")

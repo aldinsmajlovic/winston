@@ -207,6 +207,9 @@ Config names variables; `data/.env` holds them.
   Home Assistant's lists say to save the new address first: any web page can make the browser send
   that GET.
 - The web UI's fallback route serves only files under `web/dist`; any other path gets the UI.
+- Every request, read or write, must be addressed to an address, localhost or a local name (no dot,
+  `.local`, `.lan`, `.home.arpa`); a write must also come from the same origin. A page using DNS
+  rebinding arrives under its own public domain and is refused.
 
 ### Signing in to an account
 

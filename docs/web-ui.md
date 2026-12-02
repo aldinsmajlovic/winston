@@ -6,7 +6,8 @@ looks and reads is in the [UI guide](ui-guide.md).
 
 Browsers only give the microphone, and keep a screen on, for `localhost` or HTTPS, so talking from
 another device needs HTTPS on the LAN. Who may open the pages at all is the Web address on
-[Status](#status).
+[Status](#status). Open them by address or by a local name (`winston.lan`, `.local`, `.home.arpa`, or one
+with no dot): a public domain name is refused, so an HTTPS proxy in front of him needs one of those.
 
 ## Talk page
 

@@ -914,11 +914,14 @@ def create_app(cfg: WinstonConfig | None = None, autostart: bool = True) -> Fast
         return c, v
 
     @app.middleware("http")
-    async def same_site_writes(request: Request, call_next):
-        """Every write (config, engines, memory, secrets) must come from a page on this server: a changed
-        engine command runs at its next start, so a foreign page must not reach it through DNS rebinding."""
-        if request.method not in ("GET", "HEAD", "OPTIONS") and (why := secrets.cross_site(request)):
-            return JSONResponse({"detail": why}, status_code=403)
+    async def same_site(request: Request, call_next):
+        """Every request must be addressed to this server, or a DNS-rebinding page reads config, memory and
+        the live feed as its own; every write (config, engines, memory, secrets) must also come from a page
+        on it: a changed engine command runs at its next start."""
+        write = request.method not in ("GET", "HEAD", "OPTIONS")
+        if why := (secrets.cross_site(request) if write else secrets.foreign_host(request)):
+            return (JSONResponse({"detail": why}, status_code=403) if request.url.path.startswith("/api/")
+                    else Response(why, status_code=403, media_type="text/plain"))
         return await call_next(request)
 
     @app.middleware("http")

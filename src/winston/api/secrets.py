@@ -160,10 +160,11 @@ def _port(u) -> int | None:
         return None
 
 
-def cross_site(request: Request) -> str | None:
-    """Why a write request looks like it comes from another site, or None. Applies to every write route: the
-    Host must be an address or a local name (a DNS-rebinding page arrives under its own public domain), and
-    an Origin, when sent, must be the same origin."""
+def foreign_host(request: Request) -> str | None:
+    """Why a request is addressed to a name that is not this server's, or None. Applies to every request:
+    a DNS-rebinding page arrives under its own public domain, then reads config, memory and keys as if it
+    were this server's own page. An address, localhost or a local name (no dot, .local, .lan, .home.arpa)
+    cannot be one."""
     host = urlsplit("//" + request.headers.get("host", "")).hostname or ""
     try:
         ipaddress.ip_address(host)
@@ -172,6 +173,14 @@ def cross_site(request: Request) -> str | None:
         literal = False
     if not (literal or host in LOCAL_HOSTS or "." not in host or host.endswith((".local", ".lan", ".home.arpa"))):
         return f"requests addressed to {host or 'no host'} are refused; use an address or localhost"
+    return None
+
+
+def cross_site(request: Request) -> str | None:
+    """Why a write request looks like it comes from another site, or None: a foreign Host, or an Origin,
+    when sent, that is not the same origin."""
+    if why := foreign_host(request):
+        return why
     if origin := request.headers.get("origin"):
         o, h = urlsplit(origin), urlsplit(f"{request.url.scheme}://" + request.headers.get("host", ""))
         if (o.scheme, o.hostname, _port(o)) != (h.scheme, h.hostname, _port(h)):
