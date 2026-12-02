@@ -3,6 +3,16 @@
 What each release brings, newest first. Winston shows the entries newer than yours on Status before
 you update, and `winston update` prints them after.
 
+## 0.1.26 (unreleased)
+
+- A hosted brain's Model on the Brain page lists the provider's models to search. On OpenRouter each
+  shows its price per million tokens, what it is, its context and whether it sees images or thinks
+  first, and the models that cannot use actions are greyed.
+- At the first conversation of the day he answers, then asks whether you want the briefing, and gives
+  it only on a yes. Asking what's new still gets it at once.
+- While music plays, a room box stops listening sooner after its wake word.
+- On the Brain and Voice pages the pinned memory strip spans the page, not just the cards.
+
 ## 0.1.25 (2026-11-27)
 
 - Speaking and Hearing on the Voice page ask two things: Runs on picks the processor, the graphics

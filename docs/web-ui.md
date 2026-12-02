@@ -332,9 +332,14 @@ box says so ("Search, or paste a link"). Anything typed can still be used as is 
 - **A brain he does not run** (hosted, or a server on your network not known to be Ollama) lists what
   its server serves, and nothing is searched or downloaded: the box says "Search, or type a name" and
   Model has no help line. Until the list for a new Runs on arrives, the old engine's list is not shown.
+- **A hosted provider that describes its models** (OpenRouter) lists them under its name
+  (`openrouter.ai`), each with its price in and out per million tokens, what it is, its context, and
+  whether it sees images or can think first; Sees images keeps only those that do. A model that cannot
+  use tools is greyed, "Can't use actions", as he acts through tools and such a model refuses every
+  request that offers them. A provider that lists only names (OpenAI) shows them under Running.
 - What is typed goes to the Hub (and to ollama.com for Ollama), and nothing else does.
 
-Checked by `tests/model_search_cases.py`, against a fake Hub and Ollama page.
+Checked by `tests/model_search_cases.py`, against a fake Hub and Ollama page and an entry as OpenRouter lists one.
 
 #### Ready before the first question
 

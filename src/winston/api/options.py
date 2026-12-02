@@ -394,11 +394,9 @@ async def _llm_models(cfg: WinstonConfig, params: dict) -> Options:
             if kind == "ollama":
                 pulled = {t["name"]: t for t in (await c.get(server_root(url) + "/api/tags")).json().get("models") or []}
         r.raise_for_status()
-        ids = sorted(i for m in r.json().get("data", []) if (i := m.get("id"))
-                     and not (kind == "ollama" and COPY.search(i)))         # his own copies, not a pick
-        running = [Choice(value=i, label=i, hint=(d := sizes.get(i)) and d.hint, group="Running",
-                          facts=d.facts if d else ModelFacts(bytes=pulled.get(i, {}).get("size")))
-                   for i in ids]
+        running = sorted((_served(m, sizes.get(i), pulled, urlparse(url).hostname) for m in r.json().get("data", [])
+                          if (i := m.get("id")) and not (kind == "ollama" and COPY.search(i))),   # his copies, not a pick
+                         key=lambda c: (c.disabled, c.value))
         source, ok = url, True
     except Exception as e:                                              # noqa: BLE001
         source, ok = f"Can't reach the brain's server: {failure_words(e)}", False
@@ -418,6 +416,34 @@ async def _llm_models(cfg: WinstonConfig, params: dict) -> Options:
                     if c.value not in have]
         await _add_facts(kind, choices, pulled)
     return Options(name="llm_models", source=source, choices=choices, ok=ok, served_by=kind)
+
+
+def _usd(x: float) -> str:
+    return f"${x:.2f}" if x == 0 or x >= 0.01 else f"${x:.2g}"
+
+
+def _price(p: dict) -> str | None:
+    """A provider's price per token (OpenRouter's, as text) per million tokens; nothing when it varies (-1)."""
+    try:
+        i, o = float(p["prompt"]) * 1e6, float(p["completion"]) * 1e6
+    except (KeyError, TypeError, ValueError):
+        return None
+    return None if i < 0 or o < 0 else "free" if i == o == 0 else f"{_usd(i)} in, {_usd(o)} out per million tokens"
+
+
+def _served(m: dict, local: Choice | None, pulled: dict[str, dict], host: str | None) -> Choice:
+    """One model a brain's server lists, as downloaded here if it is, else with what the server says of it.
+    OpenRouter says the most: price, context, what it takes in, whether it thinks and whether it takes tools.
+    One that does not is greyed, as he acts through tools. A server that prices its models (a hosted one)
+    groups them under its name; a server that does not, as Running."""
+    i, takes = m["id"], m.get("supported_parameters")
+    no_tools = isinstance(takes, list) and "tools" not in takes
+    images = "image" in ((m.get("architecture") or {}).get("input_modalities") or [])
+    facts = local.facts if local else ModelFacts(
+        bytes=pulled.get(i, {}).get("size"), description=m.get("description") or None, context=m.get("context_length"),
+        tags=[t for t, on in (("vision", images), ("thinking", "reasoning" in (takes or []))) if on])
+    return Choice(value=i, label=i, facts=facts, disabled=no_tools, group=host if "pricing" in m else "Running",
+                  hint="can't use actions" if no_tools else local.hint if local else _price(m.get("pricing") or {}))
 
 
 async def _add_facts(kind: str, choices: list[Choice], pulled: dict[str, dict]) -> None:

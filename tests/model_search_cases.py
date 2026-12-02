@@ -157,6 +157,24 @@ async def main():
           [(c.facts.measured, c.facts.points[0][0]) for c in cs], [(True, 16), (False, 16)])
     check("Ollama's own list fills in parameters", cs[0].facts.params, "8.2B")
 
+    # A hosted server's /models: an entry as OpenRouter writes it (2026-12-02), one without tools, a plain one.
+    rich = {"id": "maker/flash", "description": "A quick one.", "context_length": 1048576,
+            "architecture": {"input_modalities": ["text", "image"]}, "pricing": {"prompt": "0.00000002", "completion": "0.0000002"},
+            "supported_parameters": ["reasoning", "tools", "temperature"]}
+    c = options._served(rich, None, {}, "openrouter.ai")
+    check("OpenRouter: grouped under its name, price per million, description, context, images and thinking",
+          (c.group, c.disabled, c.hint, c.facts.description, c.facts.context, c.facts.tags),
+          ("openrouter.ai", False, "$0.02 in, $0.20 out per million tokens", "A quick one.", 1048576, ["vision", "thinking"]))
+    c = options._served({**rich, "supported_parameters": ["temperature"]}, None, {}, "openrouter.ai")
+    check("a model without tools is greyed and says why", (c.disabled, c.hint), (True, "can't use actions"))
+    c = options._served({"id": "gpt-x", "object": "model"}, None, {}, "api.example.com")
+    check("a server that says nothing of its models: Running, pickable, no hint",
+          (c.group, c.disabled, c.hint, c.facts.tags), ("Running", False, None, []))
+    check("prices: free, a varying one says nothing, a tiny one keeps its digits",
+          [options._price(p) for p in ({"prompt": "0", "completion": "0"}, {"prompt": "-1", "completion": "-1"},
+                                       {"prompt": "0.000000001", "completion": "0.000015"}, {})],
+          ["free", None, "$0.001 in, $15.00 out per million tokens", None])
+
     await runner.cleanup()
     os.environ["HF_ENDPOINT"] = f"http://127.0.0.1:{free_port()}"
     options.OLLAMA_SEARCH = f"http://127.0.0.1:{free_port()}/ollama"
