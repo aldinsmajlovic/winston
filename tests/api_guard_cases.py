@@ -117,6 +117,13 @@ async def files():
             return (await c.get(path, headers={"Host": host})).status_code
         for path in ("/api/health", "/api/config", "/api/memory", "/api/live", "/", "/favicon.svg"):
             check(f"{path} refused under a foreign name", await status(path, "evil.example:8700"), 403)
+        # A config string is capped (schema.STR_MAX): a pasted 5 MB name would go into every request's prompt.
+        async def save_name(name: str) -> int:
+            return (await c.patch("/api/config?dry_run=true", json={"changes": [
+                {"path": ["assistant", "name"], "value": name}]})).status_code
+        check("a 5 MB name is refused", await save_name("W" * 5_000_000), 422)
+        check("an ordinary name is taken", await save_name("Jeeves"), 200)
+
         for host in ("localhost:8700", "127.0.0.1:8700", "[::1]:8700", "192.168.1.20:8700", "winston:8700",
                      "winston.local:8700", "winston.lan", "winston.home.arpa"):
             check(f"{host} is served", await status("/api/health", host), 200)
@@ -129,4 +136,4 @@ async def main():
 
 asyncio.run(main())
 finish_checks("api guard: keys go only to their own server, the UI serves only its own files, "
-              "a foreign Host is refused, an odd answer is no 500")
+              "a foreign Host is refused, an odd answer is no 500, config strings are capped")

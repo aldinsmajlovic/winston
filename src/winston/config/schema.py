@@ -68,8 +68,13 @@ HOSTED = {"engines.{slot}.driver": ["external", None], "remote": True}
 DISCORD_ID = r"^\d{17,20}$"
 
 
+# No setting is longer than a URL or a model id (the example config's longest is 60 characters). A cap keeps a
+# pasted blob out of config.yaml and, for the name, out of every request's prompt.
+STR_MAX = 4096
+
+
 class Model(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_max_length=STR_MAX)
 
 
 class AssistantConfig(Model):

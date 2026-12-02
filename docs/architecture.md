@@ -177,6 +177,8 @@ applies:
 
 The answer is `{saved, restarts, version}`, with `ha_apply` when the save changed Home Assistant's
 list. A 422 lists `{loc, msg, type}`, with `loc` counted from the config root (`["vad", "stop_secs"]`).
+No text setting may be longer than 4096 characters (`STR_MAX` in `config/schema.py`), since a name goes
+into every request's prompt.
 The CLI saves the same way (`winston ext enable` patches one path).
 
 ### Pending restarts
