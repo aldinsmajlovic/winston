@@ -3,7 +3,7 @@
 What each release brings, newest first. Winston shows the entries newer than yours on Status before
 you update, and `winston update` prints them after.
 
-## 0.1.29 (unreleased)
+## 0.1.29 (2026-12-02)
 
 - Safer pages: the web UI serves only its own files, a saved key goes only to the server it was saved
   for, and a page reached under a name that is not his (DNS rebinding) can no longer read anything.
