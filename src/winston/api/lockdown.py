@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 from winston.core import lockdown
 from winston.core.live import LiveEvent
-from winston.extension_host.host import Pending, in_words
+from winston.extension_host.host import Pending, in_words, waiting_note
 from winston.providers.home_assistant import HomeAssistant
 
 
@@ -35,6 +35,7 @@ class LockdownAnswer(BaseModel):
     on: bool
     waiting: bool = False
     note: str | None = None
+    call: str | None = None         # the confirmation's id, while it waits
 
 
 class Hold(BaseModel):
@@ -46,6 +47,7 @@ class Hold(BaseModel):
 class Held(BaseModel):
     waiting: bool | None = None
     note: str | None = None
+    call: str | None = None
     error: str | None = None
 
 
@@ -78,15 +80,16 @@ def router(app: FastAPI) -> APIRouter:
     @r.post("/api/lockdown", response_model=LockdownAnswer,
             summary="Turn lockdown on at once; off at once, or from a conversation (channel) once confirmed on the phone")
     async def change(body: LockdownChange):
-        if body.on or body.channel is None:
+        if body.on or body.channel is None or not lockdown.on():    # off while off: nothing to confirm
             set_lockdown(app, body.on, body.channel or "his computer")
             return LockdownAnswer(on=lockdown.on())
 
         async def run():
             set_lockdown(app, False, body.channel)
             return {"ok": True, "result": "Lockdown is off."}
-        host.add_pending(Pending("lockdown", "off", {}, "Lockdown: turn off", body.channel, run=run))
-        return LockdownAnswer(on=lockdown.on(), waiting=True, note=lockdown.WAITING)
+        p = Pending("lockdown", "off", {}, "Lockdown: turn off", body.channel, run=run)
+        host.add_pending(p)
+        return LockdownAnswer(on=lockdown.on(), waiting=True, note=waiting_note(app.state.cfg), call=p.id)
 
     @r.post("/api/lockdown/hold", response_model=Held, response_model_exclude_none=True,
             summary="Queue a call for the owner's confirmation instead of running it")
@@ -111,6 +114,7 @@ def router(app: FastAPI) -> APIRouter:
             async def run():
                 text = await ha.call_tool(name, args)
                 return {"ok": False, "error": text} if text.startswith("Error") else {"ok": True, "result": text}
-        host.add_pending(Pending(ext, tool, args, label(what, args), body.channel, run=run))
-        return Held(waiting=True, note=lockdown.WAITING)
+        p = Pending(ext, tool, args, label(what, args), body.channel, run=run)
+        host.add_pending(p)
+        return Held(waiting=True, note=waiting_note(app.state.cfg), call=p.id)
     return r

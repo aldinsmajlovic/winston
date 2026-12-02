@@ -19,7 +19,7 @@ def make_lockdown_tool(cfg: WinstonConfig, place: str):
             a = r.json()
         except Exception:                                               # noqa: BLE001
             return await params.result_callback({"error": lockdown.UNAVAILABLE})
-        await params.result_callback({"waiting": True, "note": a["note"]} if a.get("waiting")
+        await params.result_callback({"waiting": True, "note": a["note"], "call": a.get("call")} if a.get("waiting")
                                      else {"locked_down": bool(a["on"])})
 
     schema = FunctionSchema(

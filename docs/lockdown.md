@@ -17,8 +17,10 @@ In a guarded conversation (below), while it is on:
   it: Home Assistant's, extensions' and [computers'](computer.md) alike. It becomes a confirmation
   like an action set to Asks you first ([tiers](extensions.md#tiers)): Confirm and Decline on your
   phone and on the Talk page at his computer, gone after five minutes. He says it "needs your
-  confirmation first, on your phone, within five minutes. Nothing has happened yet." Once you confirm,
-  Winston runs it and the outcome shows on the Talk page.
+  confirmation first, on the Talk page or your phone, within five minutes. Nothing has happened yet."
+  With no phone picked under Speaking up, he names the Talk page only. Once you confirm, Winston runs it and
+  the outcome shows on the Talk page; confirmed, declined or expired, the conversation it was asked in
+  is told with its next request, so he does not go on saying it waits.
 - **What only looks still runs**: an extension's action marked Only looks, and Home Assistant's reads
   (`GetLiveContext`, `HassGetState`, `GetDateTime`). Its scripts wait whatever their name, and so does
   reading its to-do lists.
@@ -71,7 +73,7 @@ Anyone can turn it on; only you can turn it off.
 
 | From | On | Off |
 | --- | --- | --- |
-| By asking him ("lock down", "lockdown off"): at a box, on the Talk page, on Discord or in `winston talk` | At once | Asks your phone: "Lockdown: turn off? Asked on a room box." Until you confirm, it stays on |
+| By asking him ("lock down", "lockdown off"): at a box, on the Talk page, on Discord or in `winston talk` | At once | Asks your phone: "Lockdown: turn off? Asked on a room box." Until you confirm, it stays on. Asked while it is off, nothing to confirm |
 | Turn on and Turn off, on the Lockdown card on Status | At once | At once |
 | `winston lockdown on`, `winston lockdown off` | At once | At once |
 

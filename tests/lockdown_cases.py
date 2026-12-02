@@ -15,6 +15,21 @@ DATA = scratch_data("winston-lockdown-")
 
 from winston.api.secrets import this_computer  # noqa: E402  (after WINSTON_DATA is set)
 from winston.core import lockdown as L  # noqa: E402
+from winston.extension_host.host import waiting_note  # noqa: E402
+
+# Where a held call can be confirmed: the Talk page always, the phone when one is picked (as it is below).
+WAITING = "needs your confirmation first, on the Talk page or your phone, within five minutes. Nothing has happened yet."
+
+
+def held(r) -> bool:
+    """A call held for the owner: waiting, said where, with its confirmation's id for the brain to follow."""
+    return (isinstance(r, dict) and r.get("waiting") is True and r.get("note") == WAITING
+            and isinstance(r.get("call"), str) and next(iter(r)) == "waiting")     # acted() reads the first key
+
+
+expect("without a phone, a held call is confirmed on the Talk page only",
+       waiting_note(SimpleNamespace(speak_up=SimpleNamespace(phone=""))) ==
+       "needs your confirmation first, on the Talk page, within five minutes. Nothing has happened yet.")
 
 expect("off by default", L.state() is None and not L.on())
 expect("on", L.turn_on("voice") and L.on() and L.state()["by"] == "voice")
@@ -164,7 +179,7 @@ async def winstond():
             await until(notified, 10)
             cs, sent = await confirmations(), await notified()
             expect("a Home Assistant call waits, with a Lockdown notification, and has not run",
-                   r == {"waiting": True, "note": L.WAITING} and len(cs) == 1
+                   held(r) and len(cs) == 1
                    and cs[0]["label"].startswith("Lockdown: ") and sent[0]["message"].startswith("Lockdown: ")
                    and sent[0]["message"].endswith("Asked on a room box.")
                    and not any(w["type"] == "mcp/intent__HassTurnOn" for w in fake.writes), (r, cs, sent))
@@ -270,6 +285,10 @@ async def winstond():
             await api.post("/api/lockdown", json={"on": True})
             r = (await api.post("/api/lockdown", json={"on": False})).json()
             expect("off without a conversation is at once", not r["on"] and not r["waiting"] and not L.on(), r)
+            before = len(await confirmations(True))
+            r = (await api.post("/api/lockdown", json={"on": False, "channel": "voice"})).json()
+            expect("off from a conversation while it is off: nothing to confirm", not r["on"] and not r["waiting"]
+                   and len(await confirmations(True)) == before, r)
             r = await api.post("/api/nudges/mentions", json={"text": "what's new?"})
             expect("off: the story waits for him, not used up while locked", [g["say"] for g in r.json()]
                    == ["A story broke."], r.text)
@@ -348,14 +367,14 @@ async def winstond():
             before, writes = len(await confirmations()), len(fake.writes)
             r = await call(box, "HassTurnOn", turn_on)
             expect("its action waits for the phone, held exactly once, and has not run",
-                   r == {"waiting": True, "note": L.WAITING} and len(await confirmations()) == before + 1
+                   held(r) and len(await confirmations()) == before + 1
                    and not acted(writes), (r, acted(writes)))
             expect("get_diary is not available", await call(box, "get_diary") == {"error": L.UNAVAILABLE})
             expect("start_over runs", await call(box, "start_over") == {"started_over": True})
             before, writes = len(await confirmations()), len(fake.writes)
             r = await call(box, "todo__get_items")
             expect("a Home Assistant tool named in lowercase get (as a script can be) is held, not run as a read",
-                   r == {"waiting": True, "note": L.WAITING} and len(await confirmations()) == before + 1
+                   held(r) and len(await confirmations()) == before + 1
                    and not acted(writes), (r, acted(writes)))
             r = await call(box, "GetLiveContext")
             expect("Home Assistant's own reads still run", "Done" in str(r), r)
@@ -372,7 +391,7 @@ async def winstond():
             before, writes = len(await confirmations()), len(fake.writes)
             r = await call(in_room, "HassTurnOn", turn_on)
             expect("locked down, Discord after /room is guarded: its action is held and it has no memory",
-                   r == {"waiting": True, "note": L.WAITING} and len(await confirmations()) == before + 1
+                   held(r) and len(await confirmations()) == before + 1
                    and not acted(writes) and fact not in in_room.llm._settings.system_instruction, r)
             await in_room.close()
 
@@ -384,7 +403,7 @@ async def winstond():
             before, writes = len(await confirmations()), len(fake.writes)
             r = await call(late, "HassTurnOn", turn_on)
             expect("turned on mid-conversation, its next action is held anyway, and it knows to start afresh",
-                   r == {"waiting": True, "note": L.WAITING} and len(await confirmations()) == before + 1
+                   held(r) and len(await confirmations()) == before + 1
                    and not acted(writes) and late.lockdown_changed(), r)
 
             late.cfg.control.port = free_port()
@@ -395,7 +414,17 @@ async def winstond():
 
             r = await call(box, "lockdown", {"on": False})
             expect("lockdown off from a box waits for the phone, and it stays on",
-                   r == {"waiting": True, "note": L.WAITING} and L.on(), r)
+                   held(r) and L.on(), r)
+            await api.post(f"/api/confirmations/{r['call']}", json={"approve": False})
+            said = [{"role": "user", "content": "lockdown off"},
+                    {"role": "assistant", "tool_calls": [{"id": "c1", "type": "function",
+                                                          "function": {"name": "lockdown", "arguments": "{}"}}]},
+                    {"role": "tool", "tool_call_id": "c1", "content": json.dumps(r)},
+                    {"role": "assistant", "content": "It waits for the owner."}, {"role": "user", "content": "is it off?"}]
+            await box.llm._tell_settled(said)
+            await box.llm._tell_settled(said)
+            expect("declined, the next request says so, once", said[-1]["content"].count("Declined; nothing happened.")
+                   == 1 and r["call"] in said[-1]["content"] and L.on(), said[-1]["content"])
             await api.post("/api/lockdown", json={"on": False})
             r = await call(box, "lockdown", {"on": True})
             expect("lockdown on from a box is at once", r == {"locked_down": True} and L.on(), r)
@@ -406,7 +435,7 @@ async def winstond():
                 r = await call(box, "lockdown", ["on"])
             except Exception as e:                                      # noqa: BLE001
                 r = e
-            expect("arguments that are not an object read as off, which waits", r == {"waiting": True, "note": L.WAITING}
+            expect("arguments that are not an object read as off, which waits", held(r)
                    and L.on(), r)
 
             # A Home Assistant script named as one of his own tools is not offered; his own is.

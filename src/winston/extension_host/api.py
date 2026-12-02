@@ -177,6 +177,7 @@ class ToolResult(BaseModel):
     result: Any = None
     error: str | None = None
     waiting: bool = Field(False, description="A restricted tool waiting for your confirmation")
+    call: str | None = Field(None, description="Its confirmation's id, while it waits")
 
 
 class Confirmation(BaseModel):

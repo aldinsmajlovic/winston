@@ -95,6 +95,13 @@ def mcp_tier(annotations: Any) -> str:
     return "act" if annotations.destructive_hint is False else "restricted"
 
 
+def waiting_note(cfg: WinstonConfig, label: str = "") -> str:
+    """What a conversation is told while a call waits for you: where to confirm it. The Talk page always
+    shows it; the phone gets it only when one is picked under speaking up."""
+    where = "on the Talk page or your phone" if cfg.speak_up.phone else "on the Talk page"
+    return f"{label} needs your confirmation first, {where}, within five minutes. Nothing has happened yet.".lstrip()
+
+
 class Pending:
     """A restricted call waiting for you to confirm it outside the voice."""
 
@@ -556,9 +563,7 @@ class Host:
         if channel is not None and not confirmed and self.tier(ext_id, tool) == "restricted":
             p = Pending(ext_id, tool, args, f"{name}: {spec['description'].rstrip('.')}", channel)
             self.add_pending(p)
-            return {"ok": False, "waiting": True,
-                    "error": f"{p.label} needs your confirmation first, on the Talk page, within five minutes. "
-                             "Nothing has happened yet."}
+            return {"ok": False, "waiting": True, "call": p.id, "error": waiting_note(self.cfg, p.label)}
         proc = self.procs.get(ext_id)
         if not self.enabled(ext_id) or proc is None or proc.state != "running":
             why = f" ({proc.detail})" if proc and proc.detail else ""
@@ -647,8 +652,7 @@ class Host:
         name = self.described.get(rec["ext"], {}).get("manifest", {}).get("name", rec["ext"])
         p = Pending(rec["ext"], act["name"], {}, f"{name}: {act['title']}", channel, nudge=rec["id"])
         self.add_pending(p)
-        return {"waiting": True, "note": f"{p.label} needs your confirmation first, on the Talk page, within five "
-                                         "minutes. Nothing has happened yet."}
+        return {"waiting": True, "note": waiting_note(self.cfg, p.label), "call": p.id}
 
     async def _confirmed_action(self, p: Pending) -> dict[str, Any]:
         rec = self.nudges.records.get(p.nudge) if self.nudges else None

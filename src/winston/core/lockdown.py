@@ -13,7 +13,6 @@ from winston.config import resolve
 
 GUARDED = ("voice", "satellite", "assist")
 PASS = frozenset({"start_over", "mark_mistake", "lockdown"})  # tools that run whatever the state
-WAITING = "needs your confirmation first, on your phone, within five minutes. Nothing has happened yet."
 UNAVAILABLE = "Not available right now. Nothing has happened."
 
 

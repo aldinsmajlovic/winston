@@ -318,7 +318,8 @@ A tool with no annotations counts as restricted, which is also MCP's default.
 A restricted call does nothing until you confirm it within 5 minutes: with a button on the Talk page
 at winstond's own address (never from a wall panel, which anyone in the house can reach), or with an
 actionable notification on your phone through the Home Assistant app. The tool answers that it is
-waiting and he says so; voice alone never runs one (plan §6 rule 4). A call you make yourself at the
+waiting and he says so; voice alone never runs one (plan §6 rule 4). Once it is confirmed, declined or
+expired, his next request in that conversation carries the outcome. A call you make yourself at the
 machine (`winston ext call`, the API without a conversation) runs.
 
 While [lockdown](lockdown.md) is on, every call that does not only look waits like this when it is

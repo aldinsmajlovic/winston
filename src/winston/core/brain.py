@@ -368,6 +368,21 @@ def acted(messages: list) -> bool:
                for cid, content in results)
 
 
+def held_call(content) -> str | None:
+    """The confirmation id of a tool result that waits for your OK ({"waiting": true, ..., "call": id})."""
+    try:
+        d = json.loads(content) if isinstance(content, str) else content
+    except ValueError:
+        return None
+    return d.get("call") if isinstance(d, dict) and d.get("waiting") and isinstance(d.get("call"), str) else None
+
+
+def settled_note(row: dict) -> str:
+    """A held call answered since, added to the newest request; its id says it was told."""
+    return f"\n[Answered, {guard.NOTE_MARK}: \"{row['label']}\", held for the owner's confirmation, is settled: " \
+           f"{row.get('outcome') or row.get('state')} (confirmation {row['id']})]"
+
+
 MAX_TOOL_ROUNDS = 8      # rounds of tool calls one request may take before it must answer
 
 
@@ -547,11 +562,37 @@ class WinstonLLM(OpenAILLMService):
             logger.warning(f"{name}: lockdown hold failed: {e}")
         return {"error": lockdown.UNAVAILABLE}
 
+    async def _tell_settled(self, messages: list) -> None:
+        """A call that waited for your OK and was confirmed, declined or expired since: said on the newest
+        request, or he goes on saying it waits. winstond is asked only while one in the conversation is
+        waiting and not yet told (its id is in the note)."""
+        last = messages[-1] if messages else None
+        if self.cfg is None or not (isinstance(last, dict) and last.get("role") == "user"
+                                    and isinstance(last.get("content"), str)):
+            return
+        told = " ".join(m["content"] for m in messages
+                        if isinstance(m, dict) and m.get("role") == "user" and isinstance(m.get("content"), str))
+        waiting = {c for m in messages if isinstance(m, dict) and m.get("role") == "tool"
+                   and (c := held_call(m.get("content"))) and f"(confirmation {c})" not in told}
+        if not waiting:
+            return
+        try:
+            async with httpx.AsyncClient(timeout=3) as c:
+                rows = (await c.get(f"{self.cfg.control.url}/api/confirmations")).json()
+        except Exception as e:                                          # noqa: BLE001
+            logger.warning(f"confirmations not read: {e}")
+            return
+        for row in rows if isinstance(rows, list) else []:
+            if row.get("id") in waiting and row.get("state") not in ("waiting", "running"):
+                last["content"] += settled_note(row)
+
     async def get_chat_completions(self, context: LLMContext):
         messages = context.get_messages()
         if (newest := newest_said(messages)) != self._failed_in:
             self._failed, self._failed_in = {}, newest
         rounds = tool_rounds(messages)
+        if not rounds:
+            await self._tell_settled(messages)
         self._no_tools = rounds >= MAX_TOOL_ROUNDS
         if self._no_tools:
             logger.warning(f"{rounds} rounds of tool calls for one request: this one answers without tools")

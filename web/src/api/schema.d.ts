@@ -3043,6 +3043,8 @@ export interface components {
             waiting?: boolean | null;
             /** Note */
             note?: string | null;
+            /** Call */
+            call?: string | null;
             /** Error */
             error?: string | null;
         };
@@ -3409,6 +3411,8 @@ export interface components {
             waiting?: boolean;
             /** Note */
             note?: string | null;
+            /** Call */
+            call?: string | null;
         };
         /** LockdownChange */
         LockdownChange: {
@@ -4632,6 +4636,11 @@ export interface components {
              * @default false
              */
             waiting?: boolean;
+            /**
+             * Call
+             * @description Its confirmation's id, while it waits
+             */
+            call?: string | null;
         };
         /** ToolView */
         ToolView: {

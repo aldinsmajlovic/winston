@@ -127,7 +127,7 @@ def make_handler(cfg: WinstonConfig, tool: dict[str, Any], channel: str,
             out = {"result": result, "note": OUTSIDE_NOTE} if tool.get("outside") else \
                 (result if isinstance(result, dict) else {"result": result})
         elif res.get("waiting"):
-            out = {"waiting": True, "note": res.get("error")}
+            out = {"waiting": True, "note": res.get("error"), "call": res.get("call")}
         else:
             out = {"error": res.get("error") or "It failed."}
         await params.result_callback(out)
