@@ -763,6 +763,8 @@ class Brain:
                 text, props = trimmed(t.description, t.properties, snap)
                 self.tools.standard_tools[i] = FunctionSchema(t.name, text, props, [r for r in t.required if r in props],
                                                               t.handler)
+                if t.name.startswith("script__"):       # past a few seconds it runs on (HomeAssistant.call_tool)
+                    rewrap(self.llm, t.name, lambda _mcp, name=t.name: self._script(name))
             if checked := self.verifier.wrap(self.llm, [t.name for t in self.tools.standard_tools]):
                 logger.info(f"state check after {checked}, up to {self.verifier.wait_secs:g} s")
             self._scope_by_name()
@@ -810,6 +812,15 @@ class Brain:
                                 f"{params.arguments['area']!r}, area left out")
                     params.arguments = scoped
             await original(params)
+        return handler
+
+    def _script(self, name: str):
+        """A Home Assistant script's tool, run by HomeAssistant.call_tool instead of the MCP session, which
+        would hold the turn until the script ends and cancel it when the call is cut off."""
+        from winston.providers.home_assistant import HomeAssistant
+
+        async def handler(params):
+            await params.result_callback(await HomeAssistant(self.cfg).call_tool(name, dict(params.arguments or {})))
         return handler
 
     def add_tool(self, schema, handler):

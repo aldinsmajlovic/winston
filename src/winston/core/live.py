@@ -34,7 +34,7 @@ from winston.config.schema import WinstonConfig
 from winston.core.common import Once, key
 from winston.core.guard import result_ok
 from winston.core.reply import ReplyFilter
-from winston.providers.home_assistant import tool_label as ha_tool_label
+from winston.providers.home_assistant import STILL_RUNNING, tool_label as ha_tool_label
 
 State = Literal["idle", "listening", "thinking", "speaking"]
 
@@ -213,11 +213,18 @@ def _past(label: str) -> str:
     return " ".join([past[:1].upper() + past[1:] if verb[:1].isupper() else past, rest]).rstrip()
 
 
-def tool_label(name: str, args: dict | None, status: str) -> str:
+def tool_label(name: str, args: dict | None, status: str, still_running: bool = False) -> str:
     """"Turned on Kitchen lights"; an extension's tool by its title and first text argument, in the past tense
-    once done, "Played music: Daft Punk", "Couldn't pause music"; another Home Assistant tool by its label and
-    target, "Cleaned a room with the vacuum: Kitchen"."""
+    once done, "Played music: Daft Punk", "Couldn't pause music"; a Home Assistant script by its name, which is
+    not a verb, "Ran Movie night", or "Started Hallway rainbow, still running" when it went on past the wait
+    (HomeAssistant.call_tool); another Home Assistant tool by its label and target, "Cleaned a room with the
+    vacuum: Kitchen"."""
     args = args if isinstance(args, dict) else {}
+    if name.startswith("script__"):
+        t = ha_tool_label(name)
+        if status == "ok" and still_running:
+            return f"Started {t}, still running"
+        return {"running": f"Running {t}", "ok": f"Ran {t}"}.get(status, f"Couldn't run {t}")
     if name in EXTENSION_TOOLS:
         title = EXTENSION_TOOLS[name][2]
         detail = next((v.strip() for v in args.values() if isinstance(v, str) and v.strip()), "")
@@ -386,7 +393,8 @@ class LiveObserver(BaseObserver):
                 return
             t0, name, args = self._calls.pop(f.tool_call_id, (time.perf_counter(), f.function_name, {}))
             status = "ok" if result_ok(f.result) and not f.error else "error"
-            self._emit("tool", call=f.tool_call_id, name=name, status=status, label=tool_label(name, args, status),
+            still = STILL_RUNNING in str(f.result)
+            self._emit("tool", call=f.tool_call_id, name=name, status=status, label=tool_label(name, args, status, still),
                        icon=tool_icon(name), ms=round((time.perf_counter() - t0) * 1000))
         elif isinstance(f, BotStartedSpeakingFrame):
             self._state("speaking")

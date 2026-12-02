@@ -41,6 +41,35 @@ flowchart LR
 An exposed script is a tool of its own, described by the script's description, so a scene with
 several steps (lamps one after another, music) is one call.
 
+### Scripts that run for a while
+
+He waits up to 5 seconds for a script to finish. A quick script answers with what it returns. A
+longer one, such as a light show that plays along with the music, goes on in Home Assistant, and he
+is told "Started. It is still running in Home Assistant." so he answers at once.
+
+| Script | What he gets | The Talk page says |
+| --- | --- | --- |
+| Ends within 5 s | Its response | Ran Movie night |
+| Still running at 5 s | "Still running"; Home Assistant finishes it, its own restore included | Started Hallway rainbow, still running |
+| Fails, or names a room Home Assistant does not have | The error | Couldn't run Movie night |
+
+He calls a script the way Home Assistant's own script tool does:
+
+- **By its registry id,** so a script renamed in Home Assistant still runs.
+- **With rooms and floors as ids:** a field that takes an area or a floor gets the id for the name
+  he heard, matched on the name, an alias or the id, case ignored.
+
+He runs scripts through Home Assistant's REST API, not its MCP server. Both wait for the script to
+end, but a REST call that is cut off leaves the script running, while an MCP call that is cut off
+stops it halfway and skips the script's own restore. Every way a script runs goes this way: his own
+tool calls, shortcuts, actions approved during [lockdown](lockdown.md) and extensions calling his
+tools. An extension that starts a script itself with `script.turn_on`, as the Spotify party does,
+never waited.
+
+He cannot yet tell whether a script is still running or stop one: that is the plan's Scripts track.
+Until then, to stop a show, expose a stop script or the scene it restores as well, as with
+`script.lets_rock` and `scene.before_rock`.
+
 ### Writing a script he can run
 
 Do:

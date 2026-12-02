@@ -10,6 +10,7 @@ earlier config listed it and the new one does not, so aliases a person added in 
 An entity id Home Assistant does not know is skipped and reported, never an error for the rest."""
 import asyncio
 import copy
+import json
 import os
 import re
 import textwrap
@@ -28,6 +29,8 @@ from winston.core.guard import READ, tool_tier
 TIMEOUT = 5             # seconds for one read; a save waits at most APPLY_TIMEOUT for the whole apply
 APPLY_TIMEOUT = 5
 TOOLS_TTL = 60          # seconds the MCP tool list is cached
+SCRIPT_WAIT = 5         # seconds a script tool waits for its script to end before saying it still runs
+STILL_RUNNING = "Started. It is still running in Home Assistant."
 
 
 class HAError(RuntimeError):
@@ -320,6 +323,7 @@ class HATool(BaseModel):
 
 
 _tools_cache: dict[tuple[str, str], tuple[float, list[HATool]]] = {}
+_services_cache: dict[str, tuple[float, dict]] = {}         # url -> (when read, services by domain)
 
 
 class HomeAssistant:
@@ -486,8 +490,71 @@ class HomeAssistant:
         _tools_cache[cached] = (time.monotonic(), out)
         return out
 
+    async def _script_call(self, entity_id: str, data: dict) -> tuple[str, dict]:
+        """The service a script runs as and its arguments, as Home Assistant's own script tool makes them
+        (script/llm.py, helpers/llm.py ActionTool): the service is the script's registry id, which renaming
+        the entity keeps, and a field whose selector takes an area or a floor gets ids for the names said
+        (name, alias or id, case ignored). A registry Home Assistant does not give leaves the entity's id."""
+        service, data = entity_id.split(".", 1)[1], dict(data)
+        async with self._session() as s, _Socket(s, self.url, self.token) as ws:
+            try:
+                service = (await ws.call("config/entity_registry/get", entity_id=entity_id) or {}).get("unique_id") or service
+            except HAError:
+                pass
+            fields = (await self._services(s)).get("script", {}).get(service, {}).get("fields") or {}
+            kinds = {f: k for f, c in fields.items() if f in data
+                     for k in ("area", "floor") if k in ((c or {}).get("selector") or {})}
+            for kind in set(kinds.values()):
+                ids = {}
+                for e in await ws.call(f"config/{kind}_registry/list") or []:
+                    for n in (e[f"{kind}_id"], e.get("name"), *(e.get("aliases") or ())):
+                        if n:
+                            ids.setdefault(n.strip().casefold(), e[f"{kind}_id"])
+                for f in (f for f, k in kinds.items() if k == kind):
+                    said = data[f] if isinstance(data[f], list) else [data[f]]
+                    if missing := [n for n in said if str(n).strip().casefold() not in ids]:
+                        raise RuntimeError(f"No {kind} named {missing[0]!r}")
+                    got = list(dict.fromkeys(ids[str(n).strip().casefold()] for n in said))
+                    data[f] = got if isinstance(data[f], list) else got[0]
+        return service, data
+
+    async def _services(self, s: aiohttp.ClientSession) -> dict:
+        """Home Assistant's services by domain, with their fields; cached for TOOLS_TTL, as a script's fields
+        change only when it is edited."""
+        if (hit := _services_cache.get(self.url)) and time.monotonic() - hit[0] < TOOLS_TTL:
+            return hit[1]
+        out = {d["domain"]: d.get("services", {}) for d in await self._get(s, "/api/services")}
+        _services_cache[self.url] = (time.monotonic(), out)
+        return out
+
+    async def run_script(self, entity_id: str, data: dict, wait: float = SCRIPT_WAIT) -> dict | None:
+        """Run a script and wait up to `wait` s for it to end: its response, or None while it still runs.
+        Through REST, not its MCP tool: both wait for the script to end, but REST shields the run from a
+        dropped connection while the MCP server cancels it, so a light show cut off there stops mid-way
+        and skips its own restore."""
+        service, data = await self._script_call(entity_id, data)
+        timeout = aiohttp.ClientTimeout(sock_connect=TIMEOUT, sock_read=wait)
+        async with aiohttp.ClientSession(timeout=timeout) as s:
+            try:
+                r = await s.post(f"{self.url}/api/services/script/{service}?return_response",
+                                 json=data, headers=self._headers)
+                if r.status == 401:
+                    raise RuntimeError("Token rejected")
+                if r.status >= 400:
+                    raise RuntimeError((await r.json(content_type=None) or {}).get("message") or f"HTTP {r.status}")
+                return (await r.json()).get("service_response") or {}
+            except aiohttp.SocketTimeoutError:
+                return None
+
     async def call_tool(self, name: str, args: dict) -> str:
-        """One of its MCP tools, run as a brain runs it; its text, starting "Error" when it failed."""
+        """One of its MCP tools, run as a brain runs it; its text, starting "Error" when it failed. A script
+        (script__x) runs through run_script: past SCRIPT_WAIT it goes on in Home Assistant and this says so."""
+        if name.startswith("script__"):
+            try:
+                out = await self.run_script(f"script.{name.removeprefix('script__')}", args)
+            except Exception as e:                                      # noqa: BLE001  (said as the tool's error)
+                return f"Error: {e}"
+            return json.dumps({"success": True, "result": STILL_RUNNING if out is None else out})
         import mcp
         from mcp.client.streamable_http import streamable_http_client
         from mcp.shared._httpx_utils import create_mcp_http_client

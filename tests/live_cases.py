@@ -28,9 +28,14 @@ LABELS = [
     ("forget", {"fact": "Omar visits on Fridays"}, "ok", "Forgot Omar visits on Fridays"),
     ("light__HassLightSet", {"name": "Desk lamp", "brightness": 50}, "ok", "Changed Desk lamp"),
     ("some_new_tool", {}, "ok", "Some new tool"),
+    ("script__movie_night", {}, "running", "Running Movie night"),       # a script's name is not a verb
+    ("script__movie_night", {}, "ok", "Ran Movie night"),
+    ("script__movie_night", {}, "error", "Couldn't run Movie night"),
 ]
 for name, args, status, want in LABELS:
     check(f"label {name}", tool_label(name, args, status), want)
+check("a script past the wait says it still runs", tool_label("script__hallway_show", {}, "ok", True),
+      "Started Hallway show, still running")
 # An extension's tool, by its title (its extension's name when it has none) and first text argument, with its icon.
 know_extension_tools([{"name": "web_search", "extension": "web", "title": "Web search", "icon": "search"}])
 check("label of an extension's tool", tool_label("web_search", {"query": "population of Sarajevo"}, "ok"),

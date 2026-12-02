@@ -143,6 +143,7 @@ class FakeHA:
         self.port, self.token = port, token
         self.areas, self.devices, self.entities = SEEDS[seed]
         self.user = {"id": "user_1", "name": "Someone", "is_owner": True, "is_admin": True}
+        self.floors: list[dict] = []
         self.mcp_on = mcp_on
         self.winston_installed = True       # Winston's integration downloaded there (HACS, the Marketplace)
         self.winston_reachable = True       # false: a firewall drops its connection to Winston's port
@@ -424,8 +425,14 @@ class FakeHA:
             return [{k: v for k, v in self._entry(eid).items() if k != "aliases"} for eid in self.registry]
         if t == "config/entity_registry/get_entries":
             return {eid: self._entry(eid) if eid in self.registry else None for eid in msg["entity_ids"]}
+        if t == "config/entity_registry/get":
+            if msg["entity_id"] not in self.registry:
+                raise LookupError("Entity not found")
+            return self._entry(msg["entity_id"])
         if t == "config/area_registry/list":
             return copy.deepcopy(self.areas)
+        if t == "config/floor_registry/list":
+            return copy.deepcopy(self.floors)
         if t == "config/device_registry/list":
             return copy.deepcopy(self.devices)
         if t == "config_entries/get":

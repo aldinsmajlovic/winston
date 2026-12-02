@@ -54,7 +54,7 @@ from winston.extension_host.nudges import Nudges
 from winston.extension_host.scheduler import Scheduler
 from winston.extension_host.outward import build as outward_mcp
 from winston.extension_host.services import Services as ExtensionServices
-from winston.providers.home_assistant import (APPLY_TIMEOUT, ExposurePlan, HAApply, HAExposure, HARegistry,
+from winston.providers.home_assistant import (APPLY_TIMEOUT, STILL_RUNNING, ExposurePlan, HAApply, HAExposure, HARegistry,
                                               HATool, HomeAssistant, apply_saved, exposure_view, ha_changed,
                                               registry_view)
 
@@ -1376,7 +1376,8 @@ def create_app(cfg: WinstonConfig | None = None, autostart: bool = True) -> Fast
     def labelled(rows: list[dict]) -> list[dict]:
         """Each tool call worded as the live feed words it, for the page."""
         know_extension_tools(extensions.brain_tools())
-        return [{**t, "tools": [{**c, "label": tool_label(c["name"], c.get("args"), "error" if c.get("ok") is False else "ok"),
+        return [{**t, "tools": [{**c, "label": tool_label(c["name"], c.get("args"), "error" if c.get("ok") is False else "ok",
+                                                                    STILL_RUNNING in str(c.get("result", ""))),
                                  "icon": tool_icon(c["name"])} for c in t.get("tools", [])]} for t in rows]
 
     @app.get("/api/turns", response_model=TurnDay, summary="A day's spoken turns: heard, done, said, and any mark")
