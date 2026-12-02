@@ -1,6 +1,6 @@
 # Winston
 
-Self-hosted, full-duplex voice assistant for Home Assistant. Read `docs/architecture.md`, `docs/plan.md`
+Voice assistant for Home Assistant, local first. Read `docs/architecture.md`, `docs/plan.md`
 (milestones and tracks with status) and `docs/decisions.md` (what changed and why) before doing anything else.
 
 ## Layout

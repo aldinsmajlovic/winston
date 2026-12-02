@@ -6,7 +6,7 @@
 [![Python](https://img.shields.io/badge/python-uv-de5fe9?logo=python&logoColor=white)](https://docs.astral.sh/uv/)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-MCP-18bcf2?logo=homeassistant&logoColor=white)](https://www.home-assistant.io/integrations/mcp_server/)
 
-A self-hosted voice assistant for Home Assistant. Talk to your home; Winston answers in a natural
+A voice assistant for Home Assistant. Talk to your home; Winston answers in a natural
 voice, does what you asked, and stops when you say his name over him. Everything runs on your own
 machine by default, and any part can be swapped for a hosted service.
 

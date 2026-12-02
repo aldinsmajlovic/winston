@@ -1,7 +1,7 @@
 [project]
 name = "winston"
 version = "0.1.0"
-description = "Self-hosted, full-duplex voice assistant for Home Assistant"
+description = "Voice assistant for Home Assistant, local first"
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.12,<3.13"
