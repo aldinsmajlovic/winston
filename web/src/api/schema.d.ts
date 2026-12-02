@@ -3656,6 +3656,8 @@ export interface components {
              * @default false
              */
             measured?: boolean;
+            /** Price */
+            price?: number[] | null;
         };
         /** NewFact */
         NewFact: {

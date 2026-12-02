@@ -113,6 +113,8 @@ export function Combobox({ id, value, choices: all, onChange, custom, loading, p
     show(false)
   }
   const pick = row ? setChosen : take
+  // In the dialog each row is its own band, a rule between them.
+  const item = cn(row && 'in-data-[slot=dialog-content]:rounded-none! border-b px-4 py-3 last:border-b-0')
   const trigger = (
     <Button
       id={id}
@@ -163,7 +165,7 @@ export function Combobox({ id, value, choices: all, onChange, custom, loading, p
           ) : null}
         </div>
       ) : null}
-      <CommandList className={cn(row && 'max-h-none flex-1 px-2')}>
+      <CommandList className={cn(row && 'max-h-none flex-1')}>
         {found ? null : (
           <CommandEmpty>
             {loading ? (
@@ -177,6 +179,7 @@ export function Combobox({ id, value, choices: all, onChange, custom, loading, p
         {onClear && value ? (
           <CommandGroup>
             <CommandItem
+              className={item}
               value="none"
               onSelect={() => {
                 onClear()
@@ -189,9 +192,10 @@ export function Combobox({ id, value, choices: all, onChange, custom, loading, p
         ) : null}
         {groups(choices).map(([group, items]) => (
           <CommandGroup key={group} heading={group || undefined} forceMount={items.some((c) => c.searched)}
-            className={cn(row && '[&+&]:border-t **:[[cmdk-group-heading]]:pt-3 **:[[cmdk-group-heading]]:text-sm **:[[cmdk-group-heading]]:text-foreground')}>
+            className={cn(row && 'p-0 [&+&]:border-t **:[[cmdk-group-heading]]:px-4 **:[[cmdk-group-heading]]:pt-4')}>
             {items.map((c) => (
               <CommandItem
+                className={item}
                 key={c.value}
                 forceMount={c.searched}
                 value={`${c.label} ${c.value}`}
@@ -212,7 +216,7 @@ export function Combobox({ id, value, choices: all, onChange, custom, loading, p
         ))}
         {offerTyped ? (
           <CommandGroup forceMount>
-            <CommandItem forceMount value={`use ${typed}`} onSelect={() => pick(typed)}>
+            <CommandItem className={item} forceMount value={`use ${typed}`} onSelect={() => pick(typed)}>
               Use {typed}
             </CommandItem>
           </CommandGroup>

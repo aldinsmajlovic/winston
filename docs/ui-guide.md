@@ -395,7 +395,9 @@ required asterisk.
   dropdown (`Combobox`) that still takes a typed value, and `placeholder` says what empty means ("Not
   set", "Same as Home Assistant").
 - A pick that costs a download and a restart (the brain's Model) is a dialog of rows with filters beside
-  its search. A click or Enter only chooses a row; Use this model takes it.
+  its search. A click or Enter only chooses a row; Use this model takes it. Each row is a band with a
+  rule under it: the name is the boldest thing in it, what it is one muted line, and the figures to
+  compare down the list line up at its right, never run into a sentence.
 - While a server searches, the search field's icon turns and an empty list says Searching, never
   "Nothing matches." before the answer is in.
 - A list that cannot be fetched (no token yet, the server down) leaves a plain text box with the

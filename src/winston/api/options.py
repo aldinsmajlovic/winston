@@ -47,6 +47,7 @@ class ModelFacts(BaseModel):
     repo: str | None = None         # the Hub repo
     points: list[list[int]] | None = None   # MiB by K tokens of context (config/memory.py), measured or from bytes
     measured: bool = False
+    price: list[float] | None = None    # a hosted model's dollars per million tokens, in and out
 
 
 class Choice(BaseModel):
@@ -442,17 +443,14 @@ async def _llm_models(cfg: WinstonConfig, params: dict) -> Options:
     return Options(name="llm_models", source=source, choices=choices, ok=ok, served_by=kind)
 
 
-def _usd(x: float) -> str:
-    return f"${x:.2f}" if x == 0 or x >= 0.01 else f"${x:.2g}"
-
-
-def _price(p: dict) -> str | None:
-    """A provider's price per token (OpenRouter's, as text) per million tokens; nothing when it varies (-1)."""
+def _price(p: dict) -> list[float] | None:
+    """A provider's price per token (OpenRouter's, as text) as dollars per million tokens, in and out; nothing
+    when it varies (-1)."""
     try:
         i, o = float(p["prompt"]) * 1e6, float(p["completion"]) * 1e6
     except (KeyError, TypeError, ValueError):
         return None
-    return None if i < 0 or o < 0 else "free" if i == o == 0 else f"{_usd(i)} in, {_usd(o)} out per million tokens"
+    return None if i < 0 or o < 0 else [round(i, 6), round(o, 6)]
 
 
 def _served(m: dict, local: Choice | None, pulled: dict[str, dict], host: str | None) -> Choice:
@@ -465,9 +463,10 @@ def _served(m: dict, local: Choice | None, pulled: dict[str, dict], host: str | 
     images = "image" in ((m.get("architecture") or {}).get("input_modalities") or [])
     facts = local.facts if local else ModelFacts(
         bytes=pulled.get(i, {}).get("size"), description=m.get("description") or None, context=m.get("context_length"),
-        tags=[t for t, on in (("vision", images), ("thinking", "reasoning" in (takes or []))) if on])
+        tags=[t for t, on in (("vision", images), ("thinking", "reasoning" in (takes or []))) if on],
+        price=_price(m.get("pricing") or {}))
     return Choice(value=i, label=i, facts=facts, disabled=no_tools, group=host if "pricing" in m else "Running",
-                  hint="can't use actions" if no_tools else local.hint if local else _price(m.get("pricing") or {}))
+                  hint="can't use actions" if no_tools else local.hint if local else None)
 
 
 async def _add_facts(kind: str, choices: list[Choice], pulled: dict[str, dict]) -> None:

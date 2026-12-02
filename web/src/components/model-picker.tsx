@@ -5,6 +5,7 @@ import { useConfig } from '@/api/config'
 import { ChoiceName, ChoicePicture, Combobox, type Choice, type Filter, type RowActions } from '@/components/combobox'
 import { KindIcon } from '@/components/kind-icon'
 import { UseBar } from '@/components/memory-bar'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useDraft } from '@/hooks/use-draft'
 import { useGraphicsMemory } from '@/hooks/use-graphics-memory'
@@ -18,7 +19,9 @@ type Fit = { mib: number; tone: Use['tone']; measured: boolean; use: Use }
 const TONE: Record<Use['tone'], string> = { ok: '', warn: 'text-warning', bad: 'text-destructive' }
 const VERDICT: Record<Use['tone'], string> = { ok: 'fits', warn: 'only just fits', bad: 'does not fit' }
 // The Hub's and Ollama's tags in the app's words (an action, not a tool).
-const TAGS: Record<string, string> = { vision: 'sees images', tools: 'uses actions', thinking: 'can think first', MoE: 'mixture of experts' }
+const TAGS: Record<string, string> = { vision: 'Sees images', tools: 'Uses actions', thinking: 'Can think first', MoE: 'Mixture of experts' }
+/** "$0.80", "$0.001": cents, or two digits for a price below a cent. */
+const usd = (x: number) => `$${x === 0 || x >= 0.01 ? x.toFixed(2) : Number(x.toPrecision(2))}`
 const count = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 })
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
 
@@ -78,8 +81,20 @@ function Memory({ fit }: { fit: Fit }) {
   )
 }
 
-/** One model: its name and size, the memory it would take, what it is, and the few facts to choose by. A GGUF
- * repo's other sizes are a search away; Ollama's are picked from the row. */
+/** A hosted model's price per million tokens, the figures in the text colour and their words muted. */
+function Price({ price: [i, o] }: { price: number[] }) {
+  if (i === 0 && o === 0) return <span className="text-sm">Free</span>
+  return (
+    <span className="text-sm whitespace-nowrap tabular-nums">
+      {usd(i)} <span className="text-muted-foreground">in</span>&ensp;{usd(o)} <span className="text-muted-foreground">out</span>
+    </span>
+  )
+}
+
+/** One model, in three steps: who made it and its name (with its size); what it is, on one line until the row is
+ * chosen; what it can do and the facts to choose by. At its right, the figures to compare down the list: the
+ * memory it would take or its price, and its longest context. A GGUF repo's other sizes are a search away;
+ * Ollama's are picked from the row. */
 function ModelRow({ choice: c, act, fit }: { choice: Choice; act: RowActions; fit: Fit | null }) {
   const f = c.facts
   if (!f) {
@@ -92,35 +107,37 @@ function ModelRow({ choice: c, act, fit }: { choice: Choice; act: RowActions; fi
     )
   }
   const { name, tag, maker } = parts(c.label)
-  const about = maker && f.description ? `${maker}, ${f.description.replace(/^Made from/, 'made from')}` : maker ?? f.description
+  const note = extra(c.hint)
   const facts = [
-    extra(c.hint),
     f.params && `${f.params} parameters`,
     !fit && f.bytes && `${size(f.bytes)} of weights`,
-    f.context && `${Math.round(f.context / 1024)}K tokens`,
-    ...(f.tags ?? []).map((t) => TAGS[t] ?? t),
     f.downloads != null && `${count.format(f.downloads)} downloads`,
     f.updated && `updated ${ago(f.updated)}`,
   ].filter((x): x is string => !!x)
   const ollama = f.source === 'Ollama'
   const base = c.value.split(':')[0]
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-1 py-1.5">
-      <div className="flex items-start gap-3">
-        <span className="flex min-w-0 flex-1 gap-2">
-          <span className="pt-0.5">
-            <KindIcon name={ollama ? 'ollama' : f.source ? 'huggingface' : null} />
-          </span>
-          <span className="min-w-0 break-words">
-            <span className="font-medium">{name}</span>
-            {tag ? <span className="text-muted-foreground"> {tag}</span> : null}
+    <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:items-start sm:gap-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <span className="flex min-w-0 gap-2">
+          {f.source ? <span className="pt-0.5"><KindIcon name={ollama ? 'ollama' : 'huggingface'} /></span> : null}
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="min-w-0 break-words">
+              {maker ? <span className="text-muted-foreground">{maker}/</span> : null}
+              <span className="font-semibold">{name}</span>
+              {tag ? <span className="text-muted-foreground"> {tag}</span> : null}
+            </span>
+            {f.tags?.map((t) => <Badge key={t} variant="outline" className="font-normal text-muted-foreground">{TAGS[t] ?? capitalize(t)}</Badge>)}
           </span>
         </span>
-        {fit ? <Memory fit={fit} /> : null}
-      </div>
-      {about ? <p className="line-clamp-2 text-xs text-muted-foreground">{about}</p> : null}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        {facts.map((t) => <span key={t}>{t}</span>)}
+        {f.description ? (
+          <p className="line-clamp-1 text-xs text-muted-foreground group-data-[checked=true]/command-item:line-clamp-none">
+            {f.description}
+          </p>
+        ) : null}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground empty:hidden">
+          {note ? <span>{note}</span> : null}
+          {facts.map((t) => <span key={t}>{t}</span>)}
         {ollama && f.sizes?.length ? (
           <span className="flex flex-wrap items-center gap-1">
             Sizes
@@ -142,6 +159,11 @@ function ModelRow({ choice: c, act, fit }: { choice: Choice; act: RowActions; fi
             {f.source} <ExternalLink className="size-3!" aria-hidden />
           </a>
         ) : null}
+        </div>
+      </div>
+      <div className="flex shrink-0 items-center gap-3 empty:hidden sm:flex-col sm:items-end sm:gap-1.5 sm:text-right">
+        {fit ? <Memory fit={fit} /> : f.price ? <Price price={f.price} /> : null}
+        {f.context ? <span className="text-xs text-muted-foreground tabular-nums">{Math.round(f.context / 1024)}K tokens</span> : null}
       </div>
     </div>
   )
@@ -156,9 +178,10 @@ export function ModelPicker(props: ComponentProps<typeof Combobox>) {
     ...(fits ? [{ label: 'Fits', keep: (c: Choice) => (fit(c.facts)?.tone ?? 'bad') !== 'bad' }] : []),
     ...(props.choices.some((c) => c.facts?.tags?.includes('vision')) ? [{ label: 'Sees images', keep: (c: Choice) => !!c.facts?.tags?.includes('vision') }] : []),
   ]
+  const priced = props.choices.some((c) => c.facts?.price)
   return (
     <Combobox {...props} title="Model" filters={filters}
-      description={fits ? `Each bar is the ${bar} bar with that model and ${k}K tokens in mind.` : undefined}
+      description={fits ? `Each bar is the ${bar} bar with that model and ${k}K tokens in mind.` : priced ? 'Prices are per million tokens.' : undefined}
       row={(c, act) => <ModelRow choice={c} act={act} fit={fit(c.facts)} />} />
   )
 }

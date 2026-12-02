@@ -271,17 +271,25 @@ for each model. A row is only chosen, by a click or Enter; Use this model takes 
 model as it was, since a new model costs a download and a restart. While the server searches, the search
 field's icon turns and an empty list says Searching, not Nothing matches.
 
+Each row is a band with a rule under it, read in three steps: the name in bold, what the model is on one
+muted line (all of it once the row is chosen), then the facts to choose by. The figures to compare down the
+list, its memory or its price and then its context, line up at the right; on a phone they sit under the
+row.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/brain-model-dark.png">
-  <img src="images/brain-model-light.png" alt="The Model dialog: a search for qwen3.8 27b, each find with a small memory bar and its memory, what it is made from, parameters, context, downloads and its sizes, and Use this model at the bottom" width="720">
+  <img src="images/brain-model-light.png" alt="The Model dialog: a search for qwen3.8 27b, each find a band with its maker and bold name, what it is made from, parameters, downloads and its sizes, and at its right a small memory bar, its memory and its context, with Use this model at the bottom" width="720">
 </picture>
 
 | Part of the row | Where it comes from |
 | --- | --- |
-| Name, then its size in grey ("Qwen3.8-27B-GGUF UD-Q4_K_XL") | The model's name; for Ollama, a name without `hf.co/` |
-| A small memory bar and the brain's memory ("≈ 17.9 GB") | The [graphics memory](#graphics-memory) bar as it would be with this model at How much he keeps in mind, in the same steps of ink, with a notch where the card ends when it does not fit. The number is in the text colour when it fits, amber when only just (80% or more), red when not. Measured for the brains in [hardware](hardware.md#context-filled-last), else estimated from the weights (≈) |
-| Who made it and what it is | Hugging Face: the repo's owner and "made from" its base model. Ollama: the library's own description |
-| Parameters, longest context, what it can do, downloads, last update | The Hub's model API (parameters and context from the GGUF header). Ollama's library gives downloads and the last update; a pulled model, its size and parameters from Ollama. What it can do in words: sees images, uses actions, can think first. The weights' size only where the row has no memory bar |
+| Who made it in grey, the name, then its size in grey ("unsloth/Qwen3.8-27B-GGUF UD-Q4_K_XL") | The model's name; for Ollama, a name without `hf.co/` |
+| Beside the name, what it can do: Sees images, Uses actions, Can think first | The Hub's and Ollama's tags; OpenRouter's inputs and parameters |
+| At the right, a small memory bar and the brain's memory ("≈ 17.9 GB") | The [graphics memory](#graphics-memory) bar as it would be with this model at How much he keeps in mind, in the same steps of ink, with a notch where the card ends when it does not fit. The number is in the text colour when it fits, amber when only just (80% or more), red when not. Measured for the brains in [hardware](hardware.md#context-filled-last), else estimated from the weights (≈) |
+| Or a hosted model's price in and out ("$0.80 in $1.60 out") | OpenRouter's price, per million tokens, as the dialog's line says. "Free" when both are nothing |
+| Under it, the longest context ("256K tokens") | The GGUF header, or what the server says |
+| What it is | Hugging Face: "Made from" its base model. Ollama and OpenRouter: their own description |
+| Parameters, downloads, last update | The Hub's model API (parameters from the GGUF header). Ollama's library gives downloads and the last update; a pulled model, its size and parameters from Ollama. The weights' size only where the row has no memory bar |
 | Sizes | A GGUF repo: "26 sizes" searches that repo, listing each with its memory. Ollama: each size (`8b`) chooses `name:8b` |
 | A link to its page | Hugging Face or Ollama, underlined |
 | A note | Why it is greyed ("vLLM only"), "Not downloaded yet", "Ollama pulls its own copy" |
