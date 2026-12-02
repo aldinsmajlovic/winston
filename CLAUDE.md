@@ -32,6 +32,10 @@ Winston may already be running from an earlier session; check `winston status` f
   what it implies: how a person would use it, the whole lifecycle around it (for a script: start, is it on,
   stop, undo, repeat, failure), edge cases, what the end goal is and what is missing next to it. A bug report
   is a symptom of such a gap, never a single case to patch. Present the design and build order first.
+- Verify a feature, not its syntax. Before calling a change done: tests that exercise what a person does with it
+  (not only lint, types or imports), the feature opened and used in the web UI (light and dark), and a sweep of
+  every other place the same thing appears for consistency. Example of what this must catch: the setup wizard
+  had no model picker for speech and hearing, and nobody noticed until Aldin did.
 - The plan is a default, not a contract. Before installing any model or library, re-check it still
   exists and is supported; log every deviation in `docs/decisions.md` as one line: date, what, why.
 - A milestone or track step is done when its acceptance check passes on hardware, not before.
