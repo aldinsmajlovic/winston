@@ -294,6 +294,9 @@ class SpeakersStopped(BaseModel):
     room: str | None = Field(None, max_length=60, description="Where he stopped it")
 
 
+POSTED_EVENTS = {"state", "user", "reply", "reply_end", "tool", "level", "turn"}
+
+
 class StartOver(BaseModel):
     room: str | None = Field(None, max_length=60, description="The room the page is set to: its conversation ends "
                                                                "for its box and screens too. None: the household's.")
@@ -1151,6 +1154,10 @@ def create_app(cfg: WinstonConfig | None = None, autostart: bool = True) -> Fast
 
     @app.post("/api/live", response_model=Ok, summary="Events from a channel process into the live feed")
     async def live_publish(events: list[LiveEvent]):
+        # Only what a channel process posts (core/live.FeedPoster): a confirmation, lockdown, announcement or
+        # nudge is winstond's own, and one posted here would be a card or banner nothing stands behind.
+        if bad := sorted({e.type for e in events} - POSTED_EVENTS):
+            raise HTTPException(422, f"Not an event a channel posts: {', '.join(bad)}")
         for ev in events:
             feed.publish(ev)
         return Ok()
