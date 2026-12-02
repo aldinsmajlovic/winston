@@ -18,7 +18,7 @@ import yaml  # noqa: E402
 
 from winston import setup  # noqa: E402
 from winston.config import repo_root  # noqa: E402
-from winston.config.presets import TTS, apply_profile  # noqa: E402
+from winston.config.presets import TTS, apply_profile, preset  # noqa: E402
 from winston.config.schema import WinstonConfig  # noqa: E402
 
 FIX = Path(__file__).parent / "fixtures/setup"
@@ -155,6 +155,11 @@ check("a release's service runs through `current`, so `winston update` only move
       [f'ExecStart="{app}/current/.venv/bin/winston" up' in lines, f"WorkingDirectory={app}/current" in lines],
       [True, True])
 setup.repo_root = real_root
+
+# Hosted hearing and the hosted voice default to one provider, so the key pasted for one works for the other
+# (hearing defaulted to OpenAI's API until 2026-12-02, speaking to OpenRouter).
+check("hosted hearing and voice share a provider", preset("stt", "hosted")["settings"]["stt"]["base_url"],
+      preset("tts", "hosted")["settings"]["tts"]["base_url"])
 
 finish_checks("setup: each distribution read, the profile picked, the root steps per distribution, the data "
               "directory and the service file, a clone's and a release's")

@@ -369,6 +369,10 @@ other men talking 10 dB under the voice
 - **The protocol.** The presets after Parakeet use the `openai_transcription` adapter, which sends
   each utterance to `stt.base_url` with the hint words as the request's `prompt`. Any server that
   speaks the protocol works without code; vLLM's stock image lacks the audio libraries it needs.
+- **Hosted.** The Hosted preset sends what you say to OpenRouter (`https://openrouter.ai/api/v1`) with
+  OpenAI's Whisper (`openai/whisper-1`), so the hosted voice's key serves for hearing too. It is pasted
+  into each, since each keeps its own key and sends it only to its own address. It transcribed a
+  12-second VCTK clip word for word in 2.4 s (2 December).
 - **The model list.** The Model field asks the server what it hears with: a hosted service's list of
   transcription models where it has one (OpenRouter's `/audio/transcriptions/models`), grouped under its
   name, else the server's `/models`, as Running. A hosted service lists its chat models at `/models` too.

@@ -275,11 +275,12 @@ STT: list[Fragment] = [
     {
         "id": "hosted", "icon": "cloud", "title": "Hosted (OpenAI transcription URL)", "needs": ["internet"], "way": "hosted",
         "name": "OpenAI transcription URL",
-        "hint": "A cloud service that hears for him. Needs the provider's key, and your voice leaves your network.",
-        "engine": {"driver": "external", "url": "https://api.openai.com", "port": 443, "health": "",
+        "hint": "A cloud service that hears for him, OpenRouter by default, as for the hosted voice: the same "
+                "key works for both. Needs the provider's key, and your voice leaves your network.",
+        "engine": {"driver": "external", "url": "https://openrouter.ai", "port": 443, "health": "",
                    "startup_timeout": 10},
-        "settings": {"stt": {"provider": "openai_transcription", "base_url": "https://api.openai.com/v1",
-                             "api_key_env": "STT_API_KEY", "model": "whisper-1", "quantization": None}},
+        "settings": {"stt": {"provider": "openai_transcription", "base_url": "https://openrouter.ai/api/v1",
+                             "api_key_env": "STT_API_KEY", "model": "openai/whisper-1", "quantization": None}},
     },
 ]
 
