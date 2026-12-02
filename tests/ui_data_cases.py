@@ -345,5 +345,26 @@ async def hosted_voice():
 check("a hosted voice's models and the model's voices", asyncio.run(hosted_voice()),
       ([("el/flash", "EL: Flash", "2 voices"), ("x/plain", "x/plain", None)], ["george", "sarah"]))
 
+# Hosted hearing: OpenRouter lists what it hears with at /audio/transcriptions/models, and its chat models at
+# /models, which were offered as Running (found 2026-12-02). A server without that list (a local one) keeps /models.
+async def hosted_hearing():
+    from aiohttp import web
+    app = web.Application()
+    app.router.add_get("/v1/audio/transcriptions/models",
+                       lambda r: web.json_response({"data": [{"id": "oa/whisper", "name": "OA: Whisper"}]}))
+    app.router.add_get("/v1/models", lambda r: web.json_response({"data": [{"id": "chat/model"}]}))
+    app.router.add_get("/v2/models", lambda r: web.json_response({"data": [{"id": "local/asr"}]}))
+    runner = web.AppRunner(app)
+    await runner.setup()
+    p = free_port()
+    await web.TCPSite(runner, "127.0.0.1", p).start()
+    got = [[(c.value, c.label, c.group) for c in (await options_api.options(
+        "stt_models", none, {"base_url": f"http://127.0.0.1:{p}/{v}"})).choices] for v in ("v1", "v2")]
+    await runner.cleanup()
+    return got
+
+check("a hosted hearing service's models, not its chat models", asyncio.run(hosted_hearing()),
+      [[("oa/whisper", "OA: Whisper", "127.0.0.1")], [("local/asr", "local/asr", "Running")]])
+
 finish_checks("ui data: reach, tool lines, errors, new conversations, first connect, optional and MCP keys, phones, "
-              "extensions' own lists, settings that did not load, boxes and stops ok, hosted voices")
+              "extensions' own lists, settings that did not load, boxes and stops ok, hosted voices and hearing")

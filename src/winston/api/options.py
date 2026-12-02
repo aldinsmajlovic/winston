@@ -123,17 +123,22 @@ HUB_PARAKEETS = [("FluidVoice-Labs/fluid-speech-pro-onnx", "Fluid Speech Pro (re
 
 
 async def _stt_models(cfg: WinstonConfig, params: dict) -> Options:
-    """A speech-to-text server's models (base_url, the draft's or the saved one), else onnx-asr's for Parakeet."""
+    """A speech-to-text server's models (base_url, the draft's or the saved one), else onnx-asr's for Parakeet.
+    A hosted one that lists what it hears with (OpenRouter's /audio/transcriptions/models) is grouped under its
+    name; else the server's /models, as Running, since a hosted one lists its chat models there too."""
     saved = cfg.stt.base_url if cfg.stt.provider == "openai_transcription" else None
     if url := (params.get("base_url") or saved or "").rstrip("/"):
         headers = {"Authorization": f"Bearer {key}"} if (key := _key_for(cfg.stt.api_key_env, saved, url)) else {}
         try:
             async with httpx.AsyncClient(timeout=TIMEOUT) as c:
-                r = await c.get(url + "/models", headers=headers)
+                r = await c.get(url + "/audio/transcriptions/models", headers=headers)
+                group = urlparse(url).hostname if r.is_success else "Running"
+                if not r.is_success:
+                    r = await c.get(url + "/models", headers=headers)
             r.raise_for_status()
-            ids = sorted(m.get("id", "") for m in r.json().get("data", []) if m.get("id"))
-            return Options(name="stt_models", source=url,
-                           choices=[Choice(value=i, label=i, group="Running") for i in ids])
+            models = sorted((m for m in r.json().get("data", []) if m.get("id")), key=lambda m: m["id"])
+            return Options(name="stt_models", source=url, choices=[
+                Choice(value=m["id"], label=m.get("name") or m["id"], group=group) for m in models])
         except Exception as e:                                          # noqa: BLE001
             return Options(name="stt_models", source=f"Can't reach the hearing server: {failure_words(e)}", ok=False,
                            choices=[Choice(value=cfg.stt.model, label=cfg.stt.model)])

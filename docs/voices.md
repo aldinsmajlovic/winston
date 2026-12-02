@@ -369,6 +369,9 @@ other men talking 10 dB under the voice
 - **The protocol.** The presets after Parakeet use the `openai_transcription` adapter, which sends
   each utterance to `stt.base_url` with the hint words as the request's `prompt`. Any server that
   speaks the protocol works without code; vLLM's stock image lacks the audio libraries it needs.
+- **The model list.** The Model field asks the server what it hears with: a hosted service's list of
+  transcription models where it has one (OpenRouter's `/audio/transcriptions/models`), grouped under its
+  name, else the server's `/models`, as Running. A hosted service lists its chat models at `/models` too.
 
 The box transcribes during the pause that ends a request, so Qwen3-ASR's extra 0.09 s is not heard
 there. On published benchmarks the 0.6B matches Parakeet on English overall and is weaker on Swedish
