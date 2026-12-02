@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from
 import { Play, Plus, RotateCcw, Square } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { $api, type Config, type EngineConfig, type EngineState, type EngineStatus, type ExtensionView, type LiveEvent, type Presets, type Status } from '@/api/client'
+import { $api, type Config, type Device, type EngineConfig, type EngineState, type EngineStatus, type ExtensionView, type LiveEvent, type Presets, type Status } from '@/api/client'
 import { useConfig } from '@/api/config'
 import { updateNeedsYou, useUpdate } from '@/api/update'
 import { engineLabel, isRunning, notWorking, partName, restartCost, STATE_WORDS, useEngineActions, useStatus } from '@/api/status'
@@ -245,6 +245,92 @@ function LockdownCard() {
           </Button>
         </CardAction>
       </CardHeader>
+    </Card>
+  )
+}
+
+const devicesKey = $api.queryOptions('get', '/api/devices').queryKey
+
+/** Other devices that can open these pages (api/devices.py): each paired once with a code made here, and
+ * forgotten here. Another device reads the list but adds and forgets nothing, so a stolen one cannot give itself
+ * a spare key. While a code is open the list is read every 5 s, so the device shows up as it pairs. */
+function DevicesCard({ name }: { name: string }) {
+  const client = useQueryClient()
+  const region = useRegion()
+  const ask = useConfirm()
+  const q = $api.useQuery('get', '/api/devices', {}, { refetchInterval: (query) => (query.state.data?.code ? 5_000 : false) })
+  const make = $api.useMutation('post', '/api/devices/code', { onSuccess: (data) => client.setQueryData(devicesKey, data) })
+  const forget = $api.useMutation('delete', '/api/devices/{device_id}', {
+    onSettled: () => client.invalidateQueries({ queryKey: devicesKey }),
+  })
+  const [adding, setAdding] = useState<string | null>(null)
+  const st = q.data
+  if (!st) return null
+  const at = (iso: string) => Date.parse(iso) / 1000
+  const when = (t: number) => (new Date(t * 1000).toDateString() === new Date().toDateString() ? region.time(t) : region.day(t))
+  const remove = async (d: Device) => {
+    const yes = await ask({
+      title: `Forget ${d.name}?`,
+      lines: ['It is asked for a new code the next time it opens a page.'],
+      choices: [{ label: 'Forget', value: 'yes', destructive: true }],
+    })
+    if (yes) forget.mutate({ params: { path: { device_id: d.id } } })
+  }
+  const columns: Column<Device>[] = [
+    { key: 'name', title: 'Name', render: (d) => <span className="font-medium">{d.name}</span> },
+    { key: 'added', title: 'Added', render: (d) => region.day(at(d.added)) },
+    { key: 'seen', title: 'Last seen', render: (d) => (d.seen ? when(at(d.seen)) : 'Not yet') },
+  ]
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Devices</CardTitle>
+        <CardDescription>Other devices that can open these pages. One you forget is asked for a new code at once.</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col items-start gap-3 text-sm">
+        {!st.open ? (
+          <StatusLine tone="muted">
+            Only his computer opens these pages now. Set Who can open this page to Every device on your network for a device to pair.
+          </StatusLine>
+        ) : null}
+        {st.code ? (
+          <div className="flex flex-col gap-1">
+            <p>Type this code at {`http://${st.address ?? "his computer's address"}:${st.port}/pair`} on the device:</p>
+            <p className="text-2xl font-semibold tracking-widest tabular-nums">{st.code}</p>
+            <p className="text-muted-foreground">Works until {region.time(st.code_until ?? 0)}, once.</p>
+          </div>
+        ) : null}
+        <div className="w-full">
+          <DataTable
+            columns={columns}
+            rows={st.devices}
+            rowKey={(d) => d.id}
+            actions={st.here ? (d) => <RowMenu name={d.name} items={[{ label: 'Forget', destructive: true, onSelect: () => void remove(d) }]} /> : undefined}
+            empty="None paired yet."
+          />
+        </div>
+        {st.here ? (
+          <Button variant="outline" size="sm" disabled={make.isPending} onClick={() => setAdding('')}>
+            <Plus />
+            Add a device
+          </Button>
+        ) : (
+          <p className="text-muted-foreground">Devices are added and forgotten on the computer {name} runs on.</p>
+        )}
+      </CardContent>
+      <ItemDialog
+        open={adding !== null}
+        onOpenChange={(open) => !open && setAdding(null)}
+        title="Add a device"
+        keyLabel="Name"
+        keyValue={adding ?? ''}
+        onKeyChange={setAdding}
+        canSubmit={!!adding?.trim()}
+        onSubmit={() => {
+          make.mutate({ body: { name: (adding ?? '').trim() } })
+          setAdding(null)
+        }}
+      />
     </Card>
   )
 }
@@ -616,11 +702,15 @@ export default function StatusPage() {
       ) : null}
       {updateFirst ? null : updateCard}
       <LockdownCard />
+      <DevicesCard name={name} />
       <SectionForm page={page} path={CONTROL} title="Web address">
         <div className="flex flex-col items-start gap-2">
           {!LOCAL.includes(host) ? (
             <>
-              <StatusLine tone="warning">Anyone on your network can control {name}{haSetUp ? ' and your home' : ''}.</StatusLine>
+              <StatusLine tone="warning">
+                Every device on your network can reach these pages, and one you pair under Devices can control {name}
+                {haSetUp ? ' and your home' : ''}.
+              </StatusLine>
               {/* api/secrets.py refuses key writes while the page is open beyond this computer. */}
               <p className="text-sm text-muted-foreground">While it is open to your network, keys cannot be pasted on these pages.</p>
             </>

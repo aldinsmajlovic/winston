@@ -460,6 +460,36 @@ test('Status lists the custom engines and who can open this page', async ({ page
   await expect(page.getByText('Who can open this page', { exact: true })).toBeVisible()
 })
 
+// The smoke winstond is his computer, so /pair takes a code there too.
+test('Status adds a device with a code, /pair takes it, and Forget removes it', async ({ page }) => {
+  const errors = watchErrors(page)
+  await open(page, '/status')
+  const card = page.locator('[data-slot="card"]').filter({ has: page.getByText('Devices', { exact: true }) })
+  await card.getByRole('button', { name: 'Add a device', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Name').fill('Smoke phone')
+  await dialog.getByRole('button').last().click()
+  const code = (await card.getByText(/^\d{6}$/).textContent())!
+  await page.goto('/pair')
+  await page.getByLabel('Code').fill(code)
+  await page.getByRole('button', { name: 'Pair', exact: true }).click()
+  await expect(page).not.toHaveURL(/\/pair/)
+  await open(page, '/status')
+  const row = card.getByRole('row').filter({ hasText: 'Smoke phone' })
+  await expect(row).toBeVisible()
+  await row.getByRole('button').click()
+  await page.getByRole('menuitem', { name: 'Forget' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Forget', exact: true }).click()
+  await expect(card.getByText('Smoke phone')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('a page whose device was forgotten goes to /pair', async ({ page }) => {
+  await page.route('**/api/lockdown', (r) => r.fulfill({ status: 401, contentType: 'application/json', body: '{"detail":"x"}' }))
+  await page.goto('/status')
+  await expect(page).toHaveURL(/\/pair$/)
+})
+
 test('a new release shows in the sidebar and on Status, with what is new, and Update confirms first', async ({ page }) => {
   const state = {
     version: '0.1.3',

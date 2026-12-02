@@ -6,6 +6,14 @@ import type { components, paths } from './schema'
 export const fetchClient = createFetchClient<paths>({ baseUrl: '/' })
 export const $api = createClient(fetchClient)
 
+// A device that is not paired, or was forgotten on his computer, is sent to pair: winstond answers it 401
+// (api/devices.py). His computer never gets one.
+fetchClient.use({
+  onResponse({ response }) {
+    if (response.status === 401 && window.location.pathname !== '/pair') window.location.assign('/pair')
+  },
+})
+
 export type Status = components['schemas']['Status']
 export type EngineStatus = components['schemas']['EngineStatus']
 export type EngineState = EngineStatus['state']
@@ -34,6 +42,8 @@ export type TurnMark = components['schemas']['TurnMark']
 export type TurnDay = components['schemas']['TurnDay']
 export type InstallPlan = components['schemas']['InstallPlan']
 export type SetupState = components['schemas']['SetupState']
+export type Device = components['schemas']['Device']
+export type DevicesState = components['schemas']['DevicesState']
 export type SetupBox = components['schemas']['SetupBox']
 export type BoxJoined = components['schemas']['BoxJoined']
 export type BoxNetwork = components['schemas']['BoxNetwork']

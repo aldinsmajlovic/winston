@@ -407,10 +407,14 @@ function DoneStep({ page, state, name }: { page: SettingsState; state: SetupStat
           <div className="flex flex-col items-start gap-2">
             {reach ? (
               <p>
-                From a phone or another device here, open <span className="font-medium">{`http://${reach}:${port}`}</span>.
+                From a phone or another device here, open <span className="font-medium">{`http://${reach}:${port}`}</span>. This one is paired
+                when you finish; other devices pair with a code from Status.
               </p>
             ) : null}
-            <StatusLine tone="warning">Anyone on your network can control {name ?? 'him'}{haSetUp ? ' and your home' : ''}.</StatusLine>
+            <StatusLine tone="warning">
+              Every device on your network can reach these pages, and one you pair under Devices can control {name ?? 'him'}
+              {haSetUp ? ' and your home' : ''}.
+            </StatusLine>
             <p className="text-sm text-muted-foreground">While it is open to your network, keys cannot be pasted on these pages.</p>
           </div>
         ) : null}

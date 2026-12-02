@@ -13,6 +13,7 @@ import EnginePage from '@/pages/engine'
 import ExtensionsPage, { ExtensionPage } from '@/pages/extensions'
 import HomeAssistantPage from '@/pages/home-assistant'
 import MemoryPage from '@/pages/memory'
+import PairPage from '@/pages/pair'
 import PersonalityPage from '@/pages/personality'
 import SetupPage from '@/pages/setup'
 import SpeakingUpPage from '@/pages/speaking-up'
@@ -81,8 +82,8 @@ export default function App() {
   const { pathname } = useLocation()
   return (
     <PageError path={pathname}>
-      {/* Not on a wall display: nobody there to read them. */}
-      {pathname === '/wall' ? null : <EngineToasts />}
+      {/* Not on a wall display: nobody there to read them; nor on /pair, which can read nothing yet. */}
+      {pathname === '/wall' || pathname === '/pair' ? null : <EngineToasts />}
       <Routes>
         <Route path="/" element={<SetupFirst><TalkPage /></SetupFirst>} />
         <Route path="/history" element={<TurnsPage />} />
@@ -92,6 +93,7 @@ export default function App() {
         <Route path="/wall" element={<DashboardPage />} />
         <Route path="/dashboard" element={<Moved to="/wall" />} />
         <Route path="/setup" element={<SetupPage />} />
+        <Route path="/pair" element={<PairPage />} />
         <Route path="/setup/:step" element={<SetupPage />} />
         <Route element={<SettingsLayout />}>
           <Route path="/status" element={<StatusPage />} />
