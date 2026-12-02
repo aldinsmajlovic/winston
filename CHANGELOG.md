@@ -3,7 +3,7 @@
 What each release brings, newest first. Winston shows the entries newer than yours on Status before
 you update, and `winston update` prints them after.
 
-## 0.1.26 (unreleased)
+## 0.1.26 (2026-12-02)
 
 - A hosted brain's Model on the Brain page lists the provider's models to search. On OpenRouter each
   shows its price per million tokens, what it is, its context and whether it sees images or thinks
