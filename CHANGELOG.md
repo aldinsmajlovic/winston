@@ -3,7 +3,7 @@
 What each release brings, newest first. Winston shows the entries newer than yours on Status before
 you update, and `winston update` prints them after.
 
-## 0.1.34 (unreleased)
+## 0.1.34 (2026-12-03)
 
 - Face works on a fresh install: its mouth model never loaded after a new download, and now does.
 - Switching Face on shows its download on every page, with how many MB and a bar, then says Face is
