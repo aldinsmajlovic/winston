@@ -25,8 +25,15 @@ type Streaming = NonNullable<NonNullable<Config['tts']>['streaming']>
 
 const same = (a: unknown, b: unknown) => deepEqual(a ?? null, b ?? null)
 
+/** Whether the draft's speaking runs elsewhere (a hosted service, another computer): nothing here to start or
+ * restart, so its voice is tried at its own address before saving. */
+export function runsElsewhere(draft: Config): boolean {
+  return draft.engines?.tts?.driver === 'external'
+}
+
 /** Why the running speech server is not the one the draft picks, if it is not. */
 function engineDiffers(draft: Config, saved: Config | undefined, restartPending: boolean): string | undefined {
+  if (runsElsewhere(draft)) return undefined
   if (restartPending || !saved) return NOT_RUNNING
   if (!same(draft.engines?.tts, saved.engines?.tts)) return NOT_RUNNING
   if (SERVER_FIELDS.some((k) => !same(draft.tts?.[k], saved.tts?.[k]))) return NOT_RUNNING
@@ -63,7 +70,7 @@ export function useVoicePreviews(page: SettingsState): Record<string, ReactNode>
     draft.engines?.tts?.enabled === false
       ? 'Turn on speaking to hear a voice'
       : (engineDiffers(draft, saved, pending) ??
-        (draft.engines?.tts && tts?.state !== 'healthy'
+        (draft.engines?.tts && !runsElsewhere(draft) && tts?.state !== 'healthy'
           ? tts?.state === 'installing'
             ? 'Speaking is still installing'
             : 'Speaking is not running yet'
@@ -72,8 +79,13 @@ export function useVoicePreviews(page: SettingsState): Record<string, ReactNode>
   // The draft's model too: a hosted voice is its model's own, and another model refuses it.
   const model = draft.tts?.model || undefined
   const voice = draft.tts?.voice || undefined
+  // A server elsewhere is asked at the draft's address; winstond sends it a key only if it is the saved
+  // server or a preset's.
+  const server = runsElsewhere(draft)
+    ? { base_url: draft.tts?.base_url || undefined, api_key_env: draft.tts?.api_key_env || undefined }
+    : {}
   const { streaming, problem } = draftStreaming(page)
-  const tag = JSON.stringify({ model, voice, streaming })
+  const tag = JSON.stringify({ model, voice, streaming, server })
   const heard = sample.heard?.tag === tag ? sample.heard : null
 
   return {
@@ -82,7 +94,7 @@ export function useVoicePreviews(page: SettingsState): Record<string, ReactNode>
         label="Hear this voice"
         playing={hello.playing}
         blocked={blocked}
-        onPlay={() => void hello.play({ text: `Hello, I'm ${name}. This is how I sound.`, model, voice, line: true })}
+        onPlay={() => void hello.play({ text: `Hello, I'm ${name}. This is how I sound.`, model, voice, ...server, line: true })}
         onStop={hello.stop}
       />
     ),
@@ -95,7 +107,7 @@ export function useVoicePreviews(page: SettingsState): Record<string, ReactNode>
           text
           playing={sample.playing}
           blocked={blocked ?? problem}
-          onPlay={() => void sample.play({ text: SAMPLE, model, voice, streaming, line: true }, tag)}
+          onPlay={() => void sample.play({ text: SAMPLE, model, voice, streaming, ...server, line: true }, tag)}
           onStop={sample.stop}
         />
       </span>

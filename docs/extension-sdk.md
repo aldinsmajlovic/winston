@@ -335,6 +335,15 @@ The box turns a stream down while it listens and while he talks, and stops it wh
 (`@ext.on_speakers_stop`). Each box reports its volume on every change, the dial's too. Spotify uses
 `volume` to turn the box up when asked for louder with its own level at full.
 
+### His voice and its page
+
+| Call | What it gives |
+| --- | --- |
+| `ctx.voice.events()` | An async iterator of `VoiceEvent(type, room, state, audio, rate, at, text)` (needs `voice`): `state` when his state in a room changes; `speech`, a piece of 16-bit mono PCM `audio` at `rate` that starts playing at `at` (Unix time), with the sentence's `text` on its first piece; `cut` when he is cut short. Read it in an `@ext.background` task; nothing is kept for a reader that was not there |
+| `ctx.page.send(data)` | Sends `data` (anything JSON carries) to each open copy of its [page](extensions.md#the-manifest); returns how many there are |
+
+The Face extension (`src/winston/extensions/face.py`) uses both.
+
 ### Timers, nudges and the rest
 
 | Call | What it does |

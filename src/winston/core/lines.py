@@ -54,7 +54,7 @@ async def _translate(cfg: WinstonConfig, language: str, line: str) -> str:
     from winston.extension_host.services import Services
     prompt = PROMPT.format(language=language, name=cfg.assistant.name, line=line)
     try:
-        text = await Services(SimpleNamespace(cfg=cfg))._ask_once(prompt, None, 200)
+        text = await Services(SimpleNamespace(cfg=cfg))._ask_once(prompt, None, 200, who="lines")
     except Exception as e:                                                  # noqa: BLE001
         logger.warning(f"lines: {line!r} not translated into {language}: {e}")
         return ""

@@ -606,6 +606,7 @@ export function ExtensionPage() {
         found
           ? [
               { label: 'Log', onClick: () => setLog(true) },
+              ...(e.enabled && e.page ? [{ label: `Open ${e.name}`, onClick: () => window.open(e.page!, '_blank') }] : []),
               ...(e.enabled
                 ? [
                     {

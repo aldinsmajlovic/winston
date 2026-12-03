@@ -204,6 +204,8 @@ package. The keys are the same in both.
 | `icon` | A lucide icon name, as in the rest of the web UI. For an extension of a maker's service, its logo from [Simple Icons](https://simpleicons.org) as `simple-icons:<slug>` (`simple-icons:spotify`). A name it does not know gives the puzzle piece |
 | `api` | The major version of the SDK it is written for; winstond runs it with that SDK |
 | `permissions` | What it may reach outside its own process ([below](#permissions)) |
+| `page` | A folder beside it that winstond serves as its own page at `/ext/<id>/`, with Open <its name> in the header of its page. What `ctx.page.send` sends reaches each open copy at `/ext/<id>/events` (server-sent events). Served only while it is on |
+| `memory_mb` | The least memory limit it runs with (50 to 16000 MB), for one that loads a model; a lower limit set on its page is raised to it |
 
 `winston-sdk` is always there. The standard `dependencies` key lists anything else it needs. An
 extension runs in Winston's environment when that already has them, and otherwise in its own
@@ -235,6 +237,7 @@ permissions = { network = ["api.elprisetjustnu.se"], home_assistant = "act", llm
 | `llm = true` | The background model, through `ctx.llm` | "Uses his brain for work in the background" |
 | `extensions = ["id", ...]` | The read tools of those extensions, through `ctx.ext` | "Uses actions of News and Spotify" |
 | `speakers = true` | Playing an audio stream on the speakers, through `ctx.speakers` | "Plays on your speakers" |
+| `voice = true` | His state in each room and his speech as it plays, through `ctx.voice.events()`: each piece of audio with when it plays and the sentence it starts, sound tags kept, and when he is cut short | "Hears what he says, as he says it" |
 | `devices = true` | Every device in Home Assistant's registry, exposed or not, through `ctx.devices()`: name, maker, model, firmware and area; no states, network addresses, serial numbers or integration ids | "Sees the list of your devices" |
 | `tools = "read"` or `"act"` | The brain's own tools (Home Assistant's and the other extensions'), through `ctx.tools`: read ones, or read and act ones. Never a restricted one | "Can use his read-only actions", "Can run his actions for you" |
 
@@ -622,6 +625,8 @@ async def test_rest_after_three_days():
 | Remembered facts and diary entries | `facts=[...]`, `diary={"2026-10-10": "..."}` |
 | The brain's tools | `tools={"HassTurnOn": {"tier": "act", "answer": "..."}}`, each call in `h.tool_calls` |
 | Connected accounts | `accounts={"account": "a-token"}`: that field is true and `ctx.token` gives the token |
+| His voice | `h.voice("speech", "Kitchen", audio=..., rate=24000, at=...)`, as winstond would send it, for `ctx.voice.events()` to yield |
+| Its page | What `ctx.page.send` sent is in `h.page_sent`; `h.pages_open` is how many pages it answers are open |
 
 It also records what the extension asked to say.
 

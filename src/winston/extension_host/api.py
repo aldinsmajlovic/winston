@@ -3,14 +3,20 @@
 token), and their hooks (/hooks/<id>/<name>)."""
 from __future__ import annotations
 
+import asyncio
 import ipaddress
+import json
+from collections.abc import Callable
 from collections import deque
 from typing import Any, Literal
 
 from fastapi import APIRouter, Body, HTTPException, Query, Request
+from fastapi.responses import FileResponse, StreamingResponse
+from loguru import logger
 from pydantic import BaseModel, Field
 
 from winston.core import lockdown
+from winston.core.live import Feed
 from winston.extension_host.host import Host, brain_name, tool_title
 from winston.extension_host.services import BadCall, Failed, Refused, Services
 
@@ -142,6 +148,7 @@ class ExtensionView(BaseModel):
     memory_mb: float = 0
     peak_mb: float = 0
     memory_limit_mb: int = 500
+    page: str | None = Field(None, description="Where its page opens (/ext/<id>/), when it has one")
     started_at: float | None = None
     tools: list[ToolView] = Field(default_factory=list)
     kinds: list[KindView] = Field(default_factory=list)
@@ -213,6 +220,7 @@ PHRASES: dict[str, dict[Any, tuple[str, str]]] = {
     "memory": {"write": ("Reads and adds to his memory", "changes"), "read": ("Reads his memory", "reads")},
     "presence": {True: ("Knows whether you are home", "reads")},
     "devices": {True: ("Sees the list of your devices", "reads")},
+    "voice": {True: ("Hears what he says, as he says it", "reads")},
     "llm": {True: ("Uses his brain for work in the background", "connects")},
     "extensions": {},
     "network": {},
@@ -306,7 +314,8 @@ def view(host: Host, ext_id: str, status: dict[str, str | None] | None = None) -
         secrets=host.secret_fields(ext_id), needs=host.missing_secrets(ext_id),
         status=(status or {}).get("text"), status_warning=(status or {}).get("warning"),
         status_note=(status or {}).get("note"), memory_mb=round(proc.rss_mb, 1) if proc else 0,
-        peak_mb=round(proc.peak_mb, 1) if proc else 0, memory_limit_mb=ec.memory_mb,
+        peak_mb=round(proc.peak_mb, 1) if proc else 0, memory_limit_mb=host.memory_limit(ext_id),
+        page=f"/ext/{ext_id}/" if host.page_folder(ext_id) else None,
         started_at=proc.started_at if proc and proc.state == "running" else None,
         tools=tools, kinds=kinds, nudges=[NudgeView(**n) for n in nudges.listing(ext_id)] if nudges else [],
         entities=entities, jobs=jobs, prompt_chars=host.prompt_cost(ext_id),
@@ -314,7 +323,24 @@ def view(host: Host, ext_id: str, status: dict[str, str | None] | None = None) -
         exits=[ExitView(**e) for e in proc.exits] if proc else [])
 
 
-def router(host: Host, services: Services) -> APIRouter:
+def _sse(request: Request, q: asyncio.Queue, close: Callable[[], object]) -> StreamingResponse:
+    """Server-sent events from q, a keepalive every 15 s without one, and close() once the client has gone."""
+    async def gen():
+        try:
+            yield ": open\n\n"
+            while not await request.is_disconnected():
+                try:
+                    item = await asyncio.wait_for(q.get(), timeout=15)
+                except TimeoutError:
+                    yield ": keepalive\n\n"
+                else:
+                    yield f"data: {item if isinstance(item, str) else json.dumps(item, ensure_ascii=False)}\n\n"
+        finally:
+            close()
+    return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-store"})
+
+
+def router(host: Host, services: Services, feed: Feed | None = None) -> APIRouter:
     r = APIRouter()
 
     def known(ext_id: str):
@@ -460,6 +486,54 @@ def router(host: Host, services: Services) -> APIRouter:
             raise HTTPException(502, str(e))
         except (BadCall, KeyError, ValueError, TypeError) as e:
             raise HTTPException(400, str(e))
+
+    @r.get("/api/ext/v1/voice", include_in_schema=False)
+    async def voice(request: Request):
+        """His state, speech and cuts as they happen (core/live.py), for an extension with `voice`."""
+        ext_id = host.tokens.get(request.headers.get("authorization", "").removeprefix("Bearer ").strip())
+        src = host.sources.get(ext_id or "")
+        if src is None or src.manifest is None:
+            raise HTTPException(401, "not an extension's token")
+        if not src.manifest.permissions.voice:
+            raise HTTPException(403, "this extension has no voice permission")
+        if feed is None:
+            raise HTTPException(503, "this winstond has no voice")
+        q = feed.subscribe_voice()
+        q2: asyncio.Queue = asyncio.Queue(maxsize=1)            # _sse reads strings: encode as they come
+        logger.info(f"extension {ext_id}: listening to his voice")
+
+        async def pump():
+            while True:
+                ev = await q.get()
+                await q2.put(ev.model_dump_json(exclude_none=True, include={"type", "room", "state", "audio", "rate",
+                                                                            "at", "text"}))
+        task = asyncio.create_task(pump())
+
+        def close():
+            task.cancel()
+            feed.unsubscribe_voice(q)
+        return _sse(request, q2, close)
+
+    @r.get("/ext/{ext_id}/events", tags=["extensions"],
+           summary="What an extension sends its page (ctx.page.send), as server-sent events")
+    async def page_events(ext_id: str, request: Request):
+        known(ext_id)
+        if host.page_folder(ext_id) is None or not host.enabled(ext_id):
+            raise HTTPException(404, "this extension has no page, or it is off")
+        q: asyncio.Queue = asyncio.Queue(maxsize=200)
+        host.pages.setdefault(ext_id, set()).add(q)
+        return _sse(request, q, lambda: host.pages.get(ext_id, set()).discard(q))
+
+    @r.get("/ext/{ext_id}/{path:path}", tags=["extensions"], summary="An extension's page and its files")
+    async def page_file(ext_id: str, path: str = ""):
+        known(ext_id)
+        folder = host.page_folder(ext_id)
+        if folder is None or not host.enabled(ext_id):
+            raise HTTPException(404, "this extension has no page, or it is off")
+        f = (folder / (path or "index.html")).resolve()
+        if not f.is_relative_to(folder) or not f.is_file():
+            raise HTTPException(404, "no such file in its page")
+        return FileResponse(f, headers={"Cache-Control": "no-cache"})
 
     @r.post("/hooks/{ext_id}/{name}", tags=["extensions"],
             summary="A hook of an extension; reachable wherever winstond is, never opened to the internet by Winston")

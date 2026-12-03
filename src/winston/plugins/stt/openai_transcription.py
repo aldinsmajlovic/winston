@@ -12,6 +12,8 @@ import httpx
 import numpy as np
 from loguru import logger
 
+from winston.core import usage
+
 # Qwen3-ASR answers "language English<asr_text>..." when a server passes its raw output through.
 _LANGUAGE_TAG = re.compile(r"^\s*language\s+\w+\s*<asr_text>", re.IGNORECASE)
 
@@ -29,7 +31,7 @@ class OpenAITranscription:
         client = httpx.Client(base_url=stt.base_url.rstrip("/"), timeout=30,
                               headers={"Authorization": f"Bearer {key}"} if key else {})
         logger.info(f"speech to text: {stt.model} at {stt.base_url}")
-        return {"client": client, "model": stt.model}
+        return {"client": client, "model": stt.model, "url": stt.base_url}
 
     @staticmethod
     def transcribe(model: dict, pcm: np.ndarray, rate: int, hints: list[str] | None = None) -> str:
@@ -48,4 +50,9 @@ class OpenAITranscription:
             why = e.response.text[:300] if isinstance(e, httpx.HTTPStatusError) else str(e)
             logger.warning(f"speech to text failed: {why}")
             return ""
-        return _LANGUAGE_TAG.sub("", str(r.json().get("text") or "")).strip()
+        body = r.json()
+        # Seconds heard, and the cost when the provider puts one in its usage (OpenRouter does)
+        cost = (body.get("usage") or {}).get("cost") if isinstance(body.get("usage"), dict) else None
+        usage.note("hearing", "hearing", model.get("url", ""), model["model"], secs=round(len(pcm) / rate, 2),
+                   cost=cost if isinstance(cost, int | float) else None)
+        return _LANGUAGE_TAG.sub("", str(body.get("text") or "")).strip()

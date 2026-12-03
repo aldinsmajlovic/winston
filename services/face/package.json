@@ -2,7 +2,7 @@
   "name": "winston-face",
   "private": true,
   "type": "module",
-  "description": "Bakes the face page's low-poly heads (head.mjs)",
+  "description": "Builds the Face extension's low-poly heads (head.mjs)",
   "dependencies": {
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",

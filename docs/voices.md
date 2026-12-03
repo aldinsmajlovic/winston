@@ -36,8 +36,9 @@ xychart-beta
 
 - **One GPU voice at a time.** Only one fits beside the brain, so picking one stops the other.
 - **Sample rate** (`tts.sample_rate`, in How it runs on the Speaking card) is set by each preset to
-  what its server sends, the Out column. A server no preset knows needs it set by hand, or he sounds
-  too fast or too slow.
+  what its server sends, the Out column. A server that says its rate in `Content-Type`, as hosted ones
+  do, is converted to it, stereo mixed down (`core/speech.py`). A server that does not say needs it set
+  by hand, or he sounds too fast or too slow.
 - **A clip and its words.** Qwen3-TTS, VoxCPM2 and Breeze read a `.txt` beside the clip if there is
   one; otherwise Parakeet transcribes the clip once.
 - **Languages.** Pocket TTS and Qwen3-TTS switch to the reply language when they speak it, and the
@@ -118,19 +119,62 @@ blurs a clean one a little, so the preset leaves it off. The
 The Hosted preset sends what he says to OpenRouter (`https://openrouter.ai/api/v1`), which speaks
 OpenAI's speech API and reaches ElevenLabs, Gemini, Qwen, Fish Audio and others with one key. Put the
 key in `TTS_API_KEY`. The preset picks ElevenLabs Flash v2.5 (Model `elevenlabs/eleven-flash-v2.5`,
-voice `george`, 24 kHz), a first guess not yet tried through Winston ([plan](plan.md), M6).
+voice `george`): of the 44 models measured on 3 December it is among the first to sound, about 0.3 s
+for a short line ([plan](plan.md), M6).
 
-Model (`tts.model`) is shown for a hosted voice only; local servers ignore it. It lists the
-provider's speech models from `<API address>/audio/speech/models`, each with how many voices it has,
-and Voice lists the picked model's own voices from `/audio/speech/models/<model>`, not the clips in
-`voices/`, which a provider cannot use. Each model has its own rate (Gemini sends 24 kHz, HeyGen
-44.1 kHz): set Sample rate to match, or he sounds too fast or too slow. Any other server speaking
-OpenAI's speech API works the same way with its own address, model and voice; one that lists no
-models leaves Model a text box, and Voice lists the clips as for a local server.
+Any other server speaking OpenAI's speech API works the same way with its own address, model and voice.
+One that lists no models leaves Model a text box, and Voice lists the clips as for a local server.
 
-OpenRouter's prices per million characters, which change: ElevenLabs Flash v2.5, v4 Turbo and Turbo
-v2.5 40 USD, v4 80 USD, Qwen3-TTS 20 USD; Gemini 3.8 Flash TTS is priced by tokens. A household that
-hears about 225,000 characters a month pays a few dollars at these rates.
+### Picking a model
+
+Model (`tts.model`) is shown for a hosted voice only; local servers ignore it. It opens the same dialog
+as the brain's model, one row per model from `<API address>/audio/speech/models`:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/voice-hosted-model-dark.png">
+  <img src="images/voice-hosted-model-light.png" alt="The Model dialog for a hosted voice, searched for fish: four Fish Audio models, each with its maker and bold name, a Clones a clip label, its description, and at the right its price per million characters and its time to first sound" width="560">
+</picture>
+
+| Part of the row | Where it comes from |
+| --- | --- |
+| Maker and name, and what it is | The model's id and the provider's description |
+| Clones a clip | The model takes reference audio (`input_references`). The filter of the same name keeps these |
+| How many voices | The model's own voice list |
+| Its price at the right | OpenRouter's: per million characters, per minute of speech (Seed Audio) or per million tokens (Gemini, Qwen-Audio Flash) |
+| Time to first sound under it | OpenRouter's median over the last half hour (`/models/<id>/endpoints`), for models used in it |
+
+The price and time are read with the key and kept for ten minutes. Whether a model streams is not
+listed by OpenRouter, so the row does not say. Measured on 3 December: Fish Audio, Deepgram, Mistral,
+Qwen-Audio and HeyGen send audio as it is made; ElevenLabs, MiniMax and Gemini send the whole clip once
+it is made, which costs nothing noticeable on ElevenLabs Flash (0.3 s) and seconds on the others.
+
+Each model sends its own rate: most 24 kHz, Fish Audio and HeyGen 44.1 kHz, Seed Audio stereo. The
+rate is read from each answer and converted, so Sample rate stays as it is.
+
+### Picking a voice
+
+Voice lists what the picked model offers, from `/audio/speech/models/<model>`:
+
+- **Its own voices**, by name. Voices named by language (Microsoft's `en-US-Harper:MAI-Voice-2.1`)
+  are grouped by it.
+- **The model's own voice**, for a model that names none (Fish Audio, Seed Audio 1.0). Nothing is sent
+  as the voice, and the provider uses its default.
+- **Cloned from your clips**, for a model that clones: every clip in `voices/`. The clip is sent with
+  each line (about 1 MB for 20 s) as the model's reference. On 3 December Fish Audio S2 Pro, S2.1
+  Pro and Drama 3 cloned an 18 s clip and still sounded within 0.3 to 0.5 s. Qwen3-TTS 1.7B failed on
+  OpenRouter's side (502), HeyGen wants one to three minutes of clip, ElevenLabs takes none.
+- **A friend's voice is never sent.** It is listed, greyed: "a friend's voice stays on this computer".
+  Their consent was to being cloned here, and winstond refuses one asked for anyway (a 422 from
+  `/api/speak`, an error in the voice channel), whatever the page sends.
+
+Changing the model moves Voice to the new model's first voice when the old one is not among its own,
+since another model refuses it.
+
+### Prices
+
+OpenRouter's prices, which change: ElevenLabs Flash v2.5, v4 Turbo and Turbo v2.5 40 USD per million
+characters, v4 80 USD, Fish Audio S2 Pro 15 USD, Qwen3-TTS 20 USD; Gemini 3.8 Flash TTS by tokens.
+A household that hears about 225,000 characters a month pays a few dollars at these rates.
 
 ## Trying a voice before saving
 
@@ -148,6 +192,12 @@ voice or streaming settings that are not saved yet, which is how the Voice page 
 - `model` speaks with that model instead of `tts.model`. A hosted service's voices belong to its
   model, so the Voice page sends the unsaved model with the unsaved voice. A local server runs one
   model and ignores it.
+- `base_url` and `api_key_env` speak through a speech server that is not saved yet, for a draft whose
+  speaking runs elsewhere (hosted, or another computer), which has nothing here to restart. The key
+  goes only to the saved server or a voice preset's own address under its own variable; any other
+  address gets none until saved, so a draft cannot send a secret elsewhere.
+- The audio comes back at the saved Sample rate (`X-Sample-Rate`), converted from what the server
+  says it sends.
 - `streaming` takes the fields of `tts.streaming` with the same limits; the ones left out are the
   saved values. The whole is checked as the config is (look-ahead shorter than the first chunk), with
   a 422 when it is not.
@@ -160,13 +210,14 @@ voice or streaming settings that are not saved yet, which is how the Voice page 
   when the engine takes streaming settings, `ignored` when `streaming` was sent and did not apply
   (another engine, or a Chatterbox server too old to take per-request settings).
 
-It speaks with the engine that is running. A changed engine in unsaved settings needs saving and a
-restart of speaking before it can be heard.
+It speaks with the engine that is running, or with a hosted one picked and not yet saved. A changed
+local engine in unsaved settings needs saving and a restart of speaking before it can be heard.
 
 ### On the Voice page
 
 - **Hear this voice**, the play button beside Voice, says "Hello, I'm Winston. This is how I sound."
-  (with his configured name, in his reply language) in the voice and model picked, saved or not.
+  (with his configured name, in his reply language) in the voice and model picked, saved or not, and
+  for a hosted voice through the server picked, saved or not.
 - **Stream speech** and **Chunk length** are on the Speaking card for an engine whose command takes
   streaming (the Chatterbox preset). First chunk and Look-ahead are config.yaml only, or a value in
   place of their placeholder in the engine's arguments under How it runs.

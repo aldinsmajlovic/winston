@@ -28,10 +28,11 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, create_model
 
 from winston import __version__, setup as releases
 from winston.api.lockdown import router as lockdown_router
+from winston.api.usage import router as usage_router
 from winston.api.scripts import router as scripts_router
 from winston.api import room_box as usb_box, secrets, setup_link, updates
 from winston.providers import ha_signin, improv
-from winston.api.options import PROVIDERS as OPTION_NAMES, BrainCheck, HomeAssistantCheck, Options, check_home_assistant, options
+from winston.api.options import PROVIDERS as OPTION_NAMES, BrainCheck, HomeAssistantCheck, Options, check_home_assistant, options, speech_key
 from winston.config import load, repo_root, save
 from winston.config.loader import apply_changes, get_in, version as file_version
 from winston.config.presets import LLM, PROFILES, TTS, stt_presets
@@ -43,7 +44,7 @@ from winston.channels.web import WebChat
 from winston.core.announce import Announcement, Delivery, Hub, nudge_note
 from winston.core.common import failure_words, key
 from winston.core.brain import Brain, api_key, check_brain
-from winston.core import lines, lockdown, memory, persona, speaker, turns, voices
+from winston.core import lines, lockdown, memory, persona, speaker, speech, turns, voices
 from winston.core import runs as runs_mod
 from winston.core.runs import Runs
 from winston.core.live import Feed, LiveEvent, know_extension_tools, tool_icon, tool_label
@@ -302,7 +303,7 @@ class SpeakersStopped(BaseModel):
     room: str | None = Field(None, max_length=60, description="Where he stopped it")
 
 
-POSTED_EVENTS = {"state", "user", "reply", "reply_end", "tool", "level", "turn"}
+POSTED_EVENTS = {"state", "user", "reply", "reply_end", "tool", "level", "turn", "speech", "cut"}
 
 
 class StartOver(BaseModel):
@@ -331,6 +332,12 @@ class SpeakRequest(BaseModel):
                               description="Speak with this model instead of tts.model: a hosted speech "
                                           "service's, whose voices are its own. A local server runs one "
                                           "and ignores it.")
+    base_url: str | None = Field(None, min_length=1, max_length=500,
+                                 description="Speak through this speech server instead of tts.base_url: an unsaved "
+                                             "hosted or remote one, which has nothing here to restart. It gets a key "
+                                             "only if it is the saved server or a voice preset's (api_key_env).")
+    api_key_env: str | None = Field(None, min_length=1, max_length=100,
+                                    description="The key variable for base_url, as the draft names it")
     line: bool = Field(False, description="A line of his own, such as the Voice page's previews: said in his reply "
                                           "language, translated once and kept as code's lines are")
     streaming: SpeakStreaming | None = Field(  # type: ignore[valid-type]
@@ -894,8 +901,9 @@ def create_app(cfg: WinstonConfig | None = None, autostart: bool = True) -> Fast
     app.state.rooms = rooms
     app.state.extensions = extensions
     app.state.opened_for_setup = False     # `winston up` listened on the network only for setup mode
-    app.include_router(extensions_router(extensions, extension_services))
+    app.include_router(extensions_router(extensions, extension_services, feed))
     app.include_router(lockdown_router(app))
+    app.include_router(usage_router(app))
     app.include_router(scripts_router(runs))
     # The tools you offer, for Claude Code and other MCP clients, at exactly /mcp (a mount would want /mcp/).
     app.router.routes.append(StarletteRoute("/mcp", endpoint=mcp_app))
@@ -1304,14 +1312,16 @@ def create_app(cfg: WinstonConfig | None = None, autostart: bool = True) -> Fast
         t = cfg.tts
         voice = s.voice or t.voice
         text = await lines.say(cfg, s.text.strip(), wait=30) if s.line else s.text.strip()
-        # the draft's model with the draft's voice: a hosted voice belongs to its model (2026-12-02)
-        body: dict[str, Any] = {"model": s.model or t.model, "input": text, "voice": voice,
-                                "response_format": "pcm"}
+        # the draft's server, model and voice: a hosted voice belongs to its model (2026-12-02), and a hosted
+        # server has nothing here to restart, so it is tried before saving (2026-12-03)
+        url = (s.base_url or t.base_url).rstrip("/")
+        drafted = s.base_url is not None and url != t.base_url.rstrip("/")
+        key = (speech_key(cfg, url, s.api_key_env) or "local") if drafted else api_key(t.api_key_env)
         headers = {"X-Sample-Rate": str(t.sample_rate), "X-Voice": quote(voice, safe="/._-")}
         eng = cfg.engines.get("tts")
         # the streaming settings reach a server whose command takes them (decisions, 09-23); a hosted
         # OpenAI server could refuse fields it does not know
-        takes = eng is not None and any("{tts.streaming." in w for w in [*eng.cmd, *eng.args])
+        takes = not drafted and eng is not None and any("{tts.streaming." in w for w in [*eng.cmd, *eng.args])
         st, sent = t.streaming, False
         if s.streaming is not None:
             try:
@@ -1321,14 +1331,20 @@ def create_app(cfg: WinstonConfig | None = None, autostart: bool = True) -> Fast
                 raise RequestValidationError([{**err, "loc": ("body", "streaming", *err["loc"])} for err in
                                               e.errors(include_url=False, include_context=False)])
             if takes:
-                body.update(stream=st.enabled, first_secs=st.first_secs, chunk_secs=st.chunk_secs,
-                            lookahead_secs=st.lookahead_secs)
+                stream_fields = {"stream": st.enabled, "first_secs": st.first_secs, "chunk_secs": st.chunk_secs,
+                                 "lookahead_secs": st.lookahead_secs}
                 sent = True
             else:
                 headers["X-Streaming"] = "ignored"
-        c = httpx.AsyncClient(timeout=httpx.Timeout(10, read=60))
-        req = c.build_request("POST", f"{t.base_url.rstrip('/')}/audio/speech",
-                              headers={"Authorization": f"Bearer {api_key(t.api_key_env)}"}, json=body)
+        c = httpx.AsyncClient(timeout=httpx.Timeout(10, read=60), headers={"Authorization": f"Bearer {key}"})
+        try:
+            body: dict[str, Any] = await speech.request(c, url, s.model or t.model, voice, text)
+        except speech.Refused as e:
+            await c.aclose()
+            raise HTTPException(422, str(e))
+        if sent:
+            body.update(stream_fields)
+        req = c.build_request("POST", f"{url}/audio/speech", json=body)
         try:
             r = await c.send(req, stream=True)
         except httpx.HTTPError as e:
@@ -1345,10 +1361,15 @@ def create_app(cfg: WinstonConfig | None = None, autostart: bool = True) -> Fast
             headers["X-Streaming"] = r.headers.get("x-streaming") or (
                 "ignored" if sent else "on" if st.enabled else "off")
 
+        pcm = speech.Pcm(r.headers.get("content-type", ""), t.sample_rate)
+
         async def gen():
             try:
                 async for chunk in r.aiter_bytes():
-                    yield chunk
+                    if out := pcm.feed(chunk):
+                        yield out
+                if out := pcm.feed(b"", last=True):
+                    yield out
             finally:
                 await r.aclose(); await c.aclose()
         return StreamingResponse(gen(), media_type="audio/pcm", headers=headers)
@@ -1722,7 +1743,10 @@ def create_app(cfg: WinstonConfig | None = None, autostart: bool = True) -> Fast
         dump = _dump(app.state.cfg)
         ext_vars = [v for i in extensions.described
                     for v in (*extensions.secret_fields(i).values(), *extensions.account_vars(i).values())]
-        return [secret_status(n, dump) for n in sorted({*secrets.references(dump, full_schema()), *ext_vars})]
+        # the schema's default names too: a hosted voice, brain or hearing picked and not yet saved names
+        # TTS_API_KEY, LLM_API_KEY or STT_API_KEY, which may be set already and read Not set (2026-12-03)
+        return [secret_status(n, dump) for n in sorted({*secrets.references(dump, full_schema()), *ext_vars,
+                                                        *secrets.schema_defaults(full_schema())})]
 
     async def secret_changed(name: str) -> SecretResult:
         dump = _dump(app.state.cfg)

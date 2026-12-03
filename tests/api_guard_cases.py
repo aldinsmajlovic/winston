@@ -124,6 +124,7 @@ async def files():
         for kind in ("confirm", "lockdown", "nudge", "announcement"):
             check(f"a posted {kind} is refused", await post_live(kind), 422)
         check("a posted state is taken", await post_live("state"), 200)
+        check("his speech is taken, for the voice stream", await post_live("speech"), 200)
 
         # A memory topic's title, a fact and a description are one plain line (memory.clean, which the titles now
         # go through too): a NUL or an escape went into the file and the prompt as sent.

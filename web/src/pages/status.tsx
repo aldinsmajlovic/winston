@@ -2,10 +2,10 @@ import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from
 import { Play, Plus, RotateCcw, Square } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { $api, type Config, type EngineConfig, type EngineState, type EngineStatus, type ExtensionView, type LiveEvent, type Presets, type Status } from '@/api/client'
+import { $api, type Config, type EngineConfig, type EngineState, type EngineStatus, type ExtensionView, type LiveEvent, type Presets, type Status, type Usage, type UsageRow } from '@/api/client'
 import { useConfig } from '@/api/config'
 import { updateNeedsYou, useUpdate } from '@/api/update'
-import { engineLabel, isRunning, notWorking, partName, restartCost, STATE_WORDS, useEngineActions, useStatus } from '@/api/status'
+import { BUDGET_WARN, engineLabel, isRunning, notWorking, overBudget, partName, restartCost, STATE_WORDS, useEngineActions, useStatus, useUsage } from '@/api/status'
 import { ItemDialog } from '@/components/item-dialog'
 import { KindIcon } from '@/components/kind-icon'
 import { LogDialog } from '@/components/log-dialog'
@@ -28,7 +28,7 @@ import { useDrivers } from '@/hooks/use-drivers'
 import { useHomeAssistantState } from '@/hooks/use-home-assistant'
 import { useRegion } from '@/hooks/use-region'
 import { useSettings, type SettingsState } from '@/hooks/use-settings'
-import { capitalize, joinNames, since } from '@/lib/format'
+import { capitalize, joinNames, since, usd } from '@/lib/format'
 import { memoryUse } from '@/lib/graphics-memory'
 import { matchPreset, SLOT_TITLES, type Kind } from '@/lib/presets'
 import { section } from '@/lib/schema'
@@ -211,6 +211,115 @@ function GraphicsCard({ gpu, page, config, presets, running }: { gpu: NonNullabl
   )
 }
 
+// Who asked the brain, in the app's words; an extension by its id.
+const ASKED: Record<string, string> = {
+  voice: 'Talk page, spoken',
+  text: 'Talk page, typed',
+  satellite: 'Room boxes',
+  discord: 'Discord',
+  assist: 'Home Assistant Assist',
+  phone: 'Phone',
+  rooms: 'Rooms',
+  diary: 'Diary',
+  lines: 'Translating his set lines',
+  check: 'Brain checks',
+  hearing: 'Hearing',
+  extension: 'Extensions',
+}
+const count = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 })
+const SPENDING = ['spending']
+const SLOT_KIND: Record<string, Kind> = { brain: 'llm', voice: 'tts', hearing: 'stt' }
+
+/** What a row cost: billed, ≈ when priced here from the provider's list, free on a server of his own. */
+function rowCost(r: UsageRow): string {
+  if (r.how === 'local') return 'Free'
+  if (r.how === 'unreported') return 'Not reported'
+  return `${r.how === 'estimated' ? '≈' : ''}${usd(r.cost ?? 0)}`
+}
+
+const usageColumns: Column<UsageRow>[] = [
+  {
+    key: 'model',
+    title: 'Model',
+    className: 'whitespace-normal',
+    render: (r) => (
+      <span className="flex flex-col">
+        <span className="font-medium break-all">{r.model || 'Unnamed'}</span>
+        <span className="text-muted-foreground">
+          {SLOT_TITLES[SLOT_KIND[r.slot] ?? 'llm']}, {r.local ? `your server at ${r.host}` : r.host}
+        </span>
+      </span>
+    ),
+  },
+  { key: 'calls', title: 'Calls', className: 'tabular-nums', render: (r) => r.calls.toLocaleString() },
+  {
+    key: 'used',
+    title: 'Used',
+    className: 'whitespace-normal tabular-nums',
+    render: (r) =>
+      r.slot === 'hearing'
+        ? `${(r.secs / 60).toFixed(1)} min heard`
+        : `${count.format(r.tokens_in)} tokens in${r.cached ? ` (${count.format(r.cached)} cached)` : ''}, ${count.format(r.tokens_out)} out`,
+  },
+  { key: 'cost', title: 'Cost', className: 'tabular-nums', render: rowCost },
+]
+
+/** Spending: this month against the budget, each model's calls, tokens and cost, who asked, and the provider's own
+ * count for its key where it keeps one; then the budget itself. */
+function SpendingCard({ page, u, failed }: { page: SettingsState; u?: Usage; failed: boolean }) {
+  const region = useRegion()
+  const about = u?.estimated ? '≈' : ''
+  const share = u?.budget ? u.month / u.budget : 0
+  const asked = (u?.who ?? []).map((w) => `${ASKED[w.who] ?? capitalize(w.who)} ${w.calls.toLocaleString()}${w.cost ? ` (${about}${usd(w.cost)})` : ''}`)
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle id="spending">Spending</CardTitle>
+        <CardDescription>
+          What his brain and hearing used since {u ? region.date(u.since) : 'the first of the month'}, and what the hosted ones cost, as
+          the providers bill it, in US dollars.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {u ? (
+          <>
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap justify-between gap-x-4 text-sm">
+                <span>
+                  {about}
+                  {usd(u.month)} this month{u.budget ? ` of ${usd(u.budget)}` : ''}
+                </span>
+                <span className="text-muted-foreground">
+                  {about}
+                  {usd(u.today)} today
+                </span>
+              </div>
+              {u.budget ? <Progress value={Math.min(share, 1) * 100} className={cn(share >= BUDGET_WARN && '*:data-[slot=progress-indicator]:bg-warning')} /> : null}
+              {u.estimated ? <p className="text-sm text-muted-foreground">≈ Claude sends no cost, so its calls are priced at its listed prices.</p> : null}
+              {u.unreported ? (
+                <StatusLine tone="warning">
+                  {`${u.unreported.toLocaleString()} hosted ${u.unreported === 1 ? 'call' : 'calls'} said nothing of the cost, so the total is short.`}
+                </StatusLine>
+              ) : null}
+            </div>
+            <DataTable columns={usageColumns} rows={u.rows} rowKey={(r) => `${r.slot} ${r.model} ${r.host}`} empty="Nothing used yet this month." />
+            {asked.length ? <p className="text-sm text-muted-foreground">By who asked: {asked.join(', ')}.</p> : null}
+            {u.accounts.map((a) => (
+              <p key={`${a.host} ${a.key_env}`} className="text-sm text-muted-foreground">
+                {`Your ${a.host} account, which ${joinNames(a.slots.map((s) => engineLabel(SLOT_KIND[s] ?? s)))} ${a.slots.length > 1 ? 'use' : 'uses'}, counts ${usd(a.month)} this month and ${usd(a.today ?? 0)} today (UTC days), from anything using its key`}
+                {a.limit != null && a.remaining != null ? `, with ${usd(a.remaining)} left of its ${usd(a.limit)} limit.` : '.'}
+              </p>
+            ))}
+          </>
+        ) : failed ? (
+          <StatusLine tone="error">Can't read the spending.</StatusLine>
+        ) : null}
+        <SectionForm page={page} path={SPENDING} />
+      </CardContent>
+    </Card>
+  )
+}
+
 const lockdownKey = $api.queryOptions('get', '/api/lockdown').queryKey
 
 /** Lockdown: Turn on and Turn off, commands that act at once (on only tightens, so it asks nothing). Off from here
@@ -259,6 +368,7 @@ export default function StatusPage() {
   const extensions = $api.useQuery('get', '/api/extensions', undefined, { refetchInterval: 15_000 })
   const rooms = $api.useQuery('get', '/api/rooms')
   const setup = $api.useQuery('get', '/api/setup')
+  const usage = useUsage()
   const update = useUpdate()
   // Check now can find a release, which moves the card from the bottom to the top: the page follows it.
   const updateFirst = updateNeedsYou(update.query.data)
@@ -372,6 +482,7 @@ export default function StatusPage() {
 
   // Needs you: what is wrong now, each with what to do about it. What waits for a restart is in the header
   // and in its part's state.
+  const spent = overBudget(usage.data)
   const needs: ReactNode[] = [
     ...processes
       .filter((e) => e.state === 'error' || e.state === 'unhealthy')
@@ -398,6 +509,13 @@ export default function StatusPage() {
             : reason(`${x.name} ${x.state === 'problem' ? "can't run" : 'stopped'}`, x.problem || x.detail)}
       </StatusLine>
     )),
+    ...(spent
+      ? [
+          <StatusLine key="spending" tone="warning" action={{ label: 'Show spending', to: '#spending' }}>
+            {spent}
+          </StatusLine>,
+        ]
+      : []),
     ...(haDown
       ? [
           <StatusLine key="home_assistant" tone="error" action={{ label: 'Open Home Assistant', to: '/home-assistant' }}>
@@ -615,6 +733,7 @@ export default function StatusPage() {
         </Card>
       ) : null}
       {updateFirst ? null : updateCard}
+      <SpendingCard page={page} u={usage.data} failed={usage.isError} />
       <LockdownCard />
       <SectionForm page={page} path={CONTROL} title="Web address">
         <div className="flex flex-col items-start gap-2">

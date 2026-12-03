@@ -12,6 +12,7 @@ are in [plan.md](plan.md); smaller rough edges in the web UI are in its UI track
 | **Okay Winston is missed from across the room** unless said clearly and loudly. | Hold the box's button to talk, or move closer. | A retrain with recordings from a real box ([Okay Winston at a distance](voice-pe.md#okay-winston-at-a-distance)). |
 | **A reply cut short by "Stop" counts as said.** Ask "what were you saying?" and he may answer as if you heard the rest. | Ask again in other words. | Open. |
 | **Cloning a voice on the box is not built.** | Clone in the browser; the box can then speak in that voice. | Open. |
+| **The hosted voice is not in the Spending card's rows.** Its reply is audio, with the cost only in OpenRouter's record of the call. | The card's OpenRouter account line counts it, with everything else on the key ([usage](usage.md#the-providers-own-count)). | Next: each line's characters, and its cost from OpenRouter's record by the call's id. |
 
 ## Home Assistant
 

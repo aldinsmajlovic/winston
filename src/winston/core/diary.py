@@ -194,7 +194,7 @@ class Diary:
         from winston.api.options import served_model
         from winston.core.brain import chat_client, thinking_body
         from winston.extension_host.services import Services
-        client = chat_client(self.cfg, timeout=120)
+        client = chat_client(self.cfg, timeout=120, who="diary")
         extra: dict[str, Any] = dict(thinking_body(self.cfg, "voice"))
         # The slot extension background calls keep to, so the nightly entry never evicts a conversation's
         # cached prompt (the box's prewarmed one waits there for the morning).

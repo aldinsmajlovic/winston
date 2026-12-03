@@ -276,6 +276,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ext/{ext_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What an extension sends its page (ctx.page.send), as server-sent events */
+        get: operations["page_events_ext__ext_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ext/{ext_id}/{path}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An extension's page and its files */
+        get: operations["page_file_ext__ext_id___path__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hooks/{ext_id}/{name}": {
         parameters: {
             query?: never;
@@ -322,6 +356,23 @@ export interface paths {
         put?: never;
         /** Queue a call for the owner's confirmation instead of running it */
         post: operations["hold_api_lockdown_hold_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** This month's brain and hearing use, and what it cost */
+        get: operations["get_usage_api_usage_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1651,6 +1702,26 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Account
+         * @description The provider's own count for a key (OpenRouter's GET /key): UTC days and months.
+         */
+        Account: {
+            /** Host */
+            host: string;
+            /** Key Env */
+            key_env: string;
+            /** Slots */
+            slots: string[];
+            /** Today */
+            today: number | null;
+            /** Month */
+            month: number;
+            /** Limit */
+            limit: number | null;
+            /** Remaining */
+            remaining: number | null;
+        };
         /** AccountStart */
         AccountStart: {
             /** Url */
@@ -2802,6 +2873,11 @@ export interface components {
              * @default 500
              */
             memory_limit_mb?: number;
+            /**
+             * Page
+             * @description Where its page opens (/ext/<id>/), when it has one
+             */
+            page?: string | null;
             /** Started At */
             started_at?: number | null;
             /** Tools */
@@ -3499,6 +3575,9 @@ export interface components {
          *     level: room, loudness (0 to 1): how loud his voice is as it plays, every 50 ms while he speaks. Streamed, never
          *     kept in the history.
          *     lockdown: on, since (when it went on), by (who changed it).
+         *     speech: room, audio (base64 16-bit mono PCM), rate, at (when it plays, Unix time), text (the sentence as
+         *     written, sound tags kept, on its first piece): his voice, for the voice stream only.
+         *     cut: room: he was cut short; what was still to play will not.
          */
         LiveEvent: {
             /**
@@ -3517,7 +3596,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "state" | "user" | "reply" | "reply_end" | "tool" | "announcement" | "error" | "mic" | "confirm" | "nudge" | "turn" | "conversation" | "level" | "lockdown";
+            type: "state" | "user" | "reply" | "reply_end" | "tool" | "announcement" | "error" | "mic" | "confirm" | "nudge" | "turn" | "conversation" | "level" | "lockdown" | "speech" | "cut";
             /** State */
             state?: ("idle" | "listening" | "thinking" | "speaking") | null;
             /** Text */
@@ -3552,6 +3631,12 @@ export interface components {
             by?: string | null;
             /** Loudness */
             loudness?: number | null;
+            /** Audio */
+            audio?: string | null;
+            /** Rate */
+            rate?: number | null;
+            /** At */
+            at?: number | null;
         };
         /** LockdownAnswer */
         LockdownAnswer: {
@@ -3811,6 +3896,10 @@ export interface components {
             measured?: boolean;
             /** Price */
             price?: number[] | null;
+            /** Cost */
+            cost?: string | null;
+            /** First Sound Ms */
+            first_sound_ms?: number | null;
         };
         /** NewFact */
         NewFact: {
@@ -4516,6 +4605,16 @@ export interface components {
              */
             model?: string | null;
             /**
+             * Base Url
+             * @description Speak through this speech server instead of tts.base_url: an unsaved hosted or remote one, which has nothing here to restart. It gets a key only if it is the saved server or a voice preset's (api_key_env).
+             */
+            base_url?: string | null;
+            /**
+             * Api Key Env
+             * @description The key variable for base_url, as the draft names it
+             */
+            api_key_env?: string | null;
+            /**
              * Line
              * @description A line of his own, such as the Voice page's previews: said in his reply language, translated once and kept as code's lines are
              * @default false
@@ -4611,6 +4710,15 @@ export interface components {
              * @description Where he stopped it
              */
             room?: string | null;
+        };
+        /** SpendingConfig */
+        SpendingConfig: {
+            /**
+             * Monthly budget
+             * @description Status warns once this month's spending passes 80% of it. It stops nothing: set a hard limit at the provider.
+             * @default 0
+             */
+            monthly_budget?: number;
         };
         /** StartOver */
         StartOver: {
@@ -4754,7 +4862,7 @@ export interface components {
             voice?: string;
             /**
              * Sample rate
-             * @description The audio rate the speech server returns.
+             * @description The audio rate he speaks at.
              * @default 24000
              */
             sample_rate?: number;
@@ -5116,6 +5224,63 @@ export interface components {
              */
             version?: string | null;
         };
+        /** Usage */
+        Usage: {
+            /** Since */
+            since: number;
+            /** Today */
+            today: number;
+            /** Month */
+            month: number;
+            /** Estimated */
+            estimated: boolean;
+            /** Unreported */
+            unreported: number;
+            /** Budget */
+            budget: number;
+            /** Rows */
+            rows: components["schemas"]["UsageRow"][];
+            /** Who */
+            who: components["schemas"]["UsageBy"][];
+            /** Accounts */
+            accounts: components["schemas"]["Account"][];
+        };
+        /** UsageBy */
+        UsageBy: {
+            /** Who */
+            who: string;
+            /** Calls */
+            calls: number;
+            /** Tokens */
+            tokens: number;
+            /** Cost */
+            cost: number | null;
+        };
+        /** UsageRow */
+        UsageRow: {
+            /** Slot */
+            slot: string;
+            /** Model */
+            model: string;
+            /** Host */
+            host: string;
+            /** Local */
+            local: boolean;
+            /** Calls */
+            calls: number;
+            /** Tokens In */
+            tokens_in: number;
+            /** Cached */
+            cached: number;
+            /** Tokens Out */
+            tokens_out: number;
+            /** Secs */
+            secs: number;
+            /** Cost */
+            cost: number | null;
+            /** How */
+            how: string;
+        };
         /** VADConfig */
         VADConfig: {
             /**
@@ -5358,6 +5523,13 @@ export interface components {
              * @description Spoken phrases that run a tool straight away, without the model: a scene, a party. Each names a tool and the fixed arguments it runs with.
              */
             shortcuts?: components["schemas"]["Shortcut"][];
+            /**
+             * Spending
+             * @default {
+             *       "monthly_budget": 0
+             *     }
+             */
+            spending?: components["schemas"]["SpendingConfig"];
             /**
              * @default {
              *       "turns": {
@@ -5862,6 +6034,69 @@ export interface operations {
             };
         };
     };
+    page_events_ext__ext_id__events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ext_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    page_file_ext__ext_id___path__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ext_id: string;
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     hook_hooks__ext_id___name__post: {
         parameters: {
             query?: never;
@@ -5976,6 +6211,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_usage_api_usage_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usage"];
                 };
             };
         };

@@ -211,7 +211,7 @@ TTS: list[Fragment] = [
         "name": "OpenAI speech URL",
         "hint": "A cloud voice, OpenRouter by default, with one key for ElevenLabs, Gemini and others. Needs the "
                 "provider's key, and what he says leaves your network.",
-        # ponytail: model, voice and rate not yet measured against OpenRouter (docs/voices.md, Hosted voice)
+        # Flash v2.5: about 0.3 s to first sound, among the fastest of 44 measured 2026-12-03 (docs/plan.md)
         "engine": {"driver": "external", "url": "https://openrouter.ai", "port": 443, "health": "",
                    "startup_timeout": 10},
         "settings": {"tts": {"base_url": "https://openrouter.ai/api/v1", "api_key_env": "TTS_API_KEY",

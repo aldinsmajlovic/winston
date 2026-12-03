@@ -50,7 +50,7 @@ asked: list[str] = []
 SWEDISH = {"One moment.": "Ett ögonblick.", "Done": "Klart"}
 
 
-async def fake_ask(self, prompt, schema, max_tokens):
+async def fake_ask(self, prompt, schema, max_tokens, who="extension"):
     line = prompt.rsplit("<line>", 1)[-1].removesuffix("</line>")
     asked.append(line)
     await asyncio.sleep(0.05)

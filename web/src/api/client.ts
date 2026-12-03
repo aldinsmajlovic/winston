@@ -7,6 +7,8 @@ export const fetchClient = createFetchClient<paths>({ baseUrl: '/' })
 export const $api = createClient(fetchClient)
 
 export type Status = components['schemas']['Status']
+export type Usage = components['schemas']['Usage']
+export type UsageRow = components['schemas']['UsageRow']
 export type EngineStatus = components['schemas']['EngineStatus']
 export type EngineState = EngineStatus['state']
 export type Config = components['schemas']['WinstonConfig']

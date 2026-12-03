@@ -653,6 +653,71 @@ test('the Voice page plays the unsaved voice and its streaming, and not an unsav
   expect(errors).toEqual([])
 })
 
+test('a hosted voice is heard before saving, its models priced and timed, and a clip cloned but never a friend', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1600 })
+  const bodies: Record<string, unknown>[] = []
+  await page.route('**/api/speak', async (route) => {
+    bodies.push(route.request().postDataJSON() as Record<string, unknown>)
+    await route.fulfill({ status: 200, headers: { 'content-type': 'audio/pcm', 'x-sample-rate': '24000' }, body: Buffer.alloc(4800) })
+  })
+  // OpenRouter as winstond would list it; the smoke copy reaches nothing real.
+  const flash = { value: 'elevenlabs/eleven-flash-v2.5', label: 'elevenlabs/eleven-flash-v2.5', group: 'openrouter.ai', hint: '21 voices',
+    facts: { description: 'Fast.', tags: [], cost: '$40 per million characters', first_sound_ms: 269 } }
+  const fish = { value: 'fish-audio/s2-pro', label: 'fish-audio/s2-pro', group: 'openrouter.ai',
+    facts: { description: 'Clones.', tags: ['clones'], cost: '$15 per million characters' } }
+  await page.route('**/api/options/tts_models**', (route) =>
+    route.fulfill({ json: { name: 'tts_models', choices: [flash, fish], source: 'https://openrouter.ai/api/v1', ok: true } }))
+  await page.route('**/api/options/voices**', (route) => {
+    const fishy = new URL(route.request().url()).searchParams.get('model') === fish.value
+    const choices = fishy
+      ? [{ value: 'onyx', label: "The model's own voice" },
+          { value: 'smoke/butler', label: 'smoke/butler', group: 'Cloned from your clips', hint: 'sent with each line' },
+          { value: 'friends/erik', label: 'Erik', group: 'Cloned from your clips', disabled: true, hint: "a friend's voice stays on this computer" }]
+      : [{ value: 'george', label: 'George' }, { value: 'sarah', label: 'Sarah' }]
+    return route.fulfill({ json: { name: 'voices', choices, source: 'openrouter.ai', ok: true } })
+  })
+  await page.route('**/api/config', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const config = (await (await route.fetch()).json()) as { engines: Record<string, object> }
+    await route.fulfill({ json: { ...config, engines: { ...config.engines, tts: { ...config.engines.tts, enabled: true } } } })
+  })
+  const errors = watchErrors(page)
+  await open(page, '/voice')
+  await page.locator('#tts-engine').click()
+  await page.getByRole('option', { name: /^Hosted/ }).click()
+  await replaceIfAsked(page)
+  // Nothing here to restart: the unsaved hosted voice is heard at once, through the draft's address and key name.
+  const play = page.getByRole('button', { name: 'Hear this voice' })
+  await expect(play).toBeEnabled()
+  await play.click()
+  await expect.poll(() => bodies.length).toBe(1)
+  expect(bodies[0]).toMatchObject({ base_url: 'https://openrouter.ai/api/v1', api_key_env: 'TTS_API_KEY',
+    model: 'elevenlabs/eleven-flash-v2.5', voice: 'george' })
+
+  // The models as rows: price, time to first sound, and which clone a clip.
+  await page.locator('#cfg_tts_model').click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('$40 per million characters')
+  await expect(dialog).toContainText('0.27 s to first sound')
+  await expect(dialog.getByText('Clones a clip', { exact: true }).last()).toBeVisible()
+  await dialog.getByRole('option', { name: /fish-audio\/s2-pro/ }).click()
+  await dialog.getByRole('button', { name: 'Use this model' }).click()
+  // George is no voice of this model's: Voice follows to the model's own.
+  await expect(page.locator('#cfg_tts_voice')).toContainText("The model's own voice")
+
+  // A model with no voices: its own, the clips to clone, and a friend shown but not offered.
+  await page.locator('#cfg_tts_voice').click()
+  await expect(page.getByRole('option', { name: "The model's own voice" })).toBeVisible()
+  await expect(page.getByRole('option', { name: /smoke\/butler/ })).toBeVisible()
+  await expect(page.getByRole('option', { name: /Erik/ })).toHaveAttribute('aria-disabled', 'true')
+  await page.getByRole('option', { name: /smoke\/butler/ }).click()
+  await play.click()
+  await expect.poll(() => bodies.length).toBe(2)
+  expect(bodies[1]).toMatchObject({ model: 'fish-audio/s2-pro', voice: 'smoke/butler' })
+  await page.getByRole('button', { name: 'Discard', exact: true }).click()
+  expect(errors).toEqual([])
+})
+
 /** Answers Replace when a new Runs on asks first, as it does when the copy's engine block is its own. */
 async function replaceIfAsked(page: Page) {
   const ask = page.getByRole('alertdialog')

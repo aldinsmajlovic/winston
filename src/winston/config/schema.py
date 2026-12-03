@@ -401,9 +401,10 @@ class TTSConfig(Model):
                        description="The clip or built-in voice he speaks with. Server default is the clip in the "
                                    "engine's command.",
                        json_schema_extra=ui(options="voices"))
-    sample_rate: int = Field(24000, title="Sample rate", description="The audio rate the speech server returns.",
-                             json_schema_extra=ui(unit="Hz", help="Must match what the speech server sends, or "
-                                                                  "he sounds too fast or too slow."))
+    sample_rate: int = Field(24000, title="Sample rate", description="The audio rate he speaks at.",
+                             json_schema_extra=ui(unit="Hz", help="A server that says its rate is converted to this. "
+                                                                  "One that does not must send it, or he sounds too "
+                                                                  "fast or too slow."))
     streaming: TTSStreamingConfig = Field(default_factory=TTSStreamingConfig, title="Streaming",
                                           description="Speech is cut into chunks: a short first one so he starts "
                                                       "soon, then longer ones that join smoothly.",
@@ -861,6 +862,15 @@ class TurnsConfig(Model):
                      json_schema_extra=ui(hidden=True))
 
 
+class SpendingConfig(Model):
+    model_config = section(help="What the hosted brain, voice and hearing cost, as the providers bill it, in US "
+                                "dollars (core/usage.py, docs/usage.md).")
+    monthly_budget: float = Field(0, ge=0, title="Monthly budget",
+                                  description="Status warns once this month's spending passes 80% of it. It stops "
+                                              "nothing: set a hard limit at the provider.",
+                                  json_schema_extra=ui(unit="USD", labels={"0": "No budget"}))
+
+
 class LoggingConfig(Model):
     model_config = section("{brains}")
     turns: TurnsConfig = Field(default_factory=TurnsConfig, title="Recordings",
@@ -985,6 +995,7 @@ class WinstonConfig(Model):
                                                   "scene, a party. Each names a tool and the fixed arguments it runs "
                                                   "with.",
                                       json_schema_extra=ui(restarts=["{brains}"]))   # a list: its items' section is not read
+    spending: SpendingConfig = Field(SpendingConfig(), title="Spending")
     logging: LoggingConfig = LoggingConfig()
     control: ControlConfig = Field(ControlConfig(), title="Web address")
 

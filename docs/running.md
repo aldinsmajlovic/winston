@@ -9,6 +9,7 @@ uv run winston setup link      # a new setup link for another device while the w
 uv run winston init            # or only data/, from the examples (--profile ollama | hosted; --list)
 uv run winston up              # engines + voice channel + API on :8700
 uv run winston status          # health of every engine, GPU memory
+uv run winston usage           # this month's tokens, minutes heard and cost, against the budget (docs/usage.md)
 uv run winston restart tts     # one engine or the voice channel
 uv run winston down            # stop engines and channel; winstond keeps serving
 uv run winston talk            # text chat, same brain and tools
@@ -77,6 +78,7 @@ Paths are in the data folder.
 | Every step of speaking up: a nudge held, said or put off, and why | `logs/nudges.jsonl`, the nudges in `state/nudges.json` | |
 | Every announcement and where it went | `announcements.jsonl`, beside the tool log | |
 | Every tool call | `logs/tool_calls.jsonl` | `logging.tool_calls` |
+| Every brain and hearing call: who asked, the model, tokens or seconds, the cost when known | `logs/usage.jsonl` | [usage](usage.md) |
 | Lockdown turned on and off, by whom | `logs/lockdown.jsonl`, the state in `lockdown.json` | [lockdown](lockdown.md) |
 | Each spoken turn's timings | `logs/latency.jsonl` | `logging.latency`; empty turns it off |
 | Each spoken turn whole: its audio and what was heard, done and said | `turns/<day>/`, kept 14 days | Keep recordings of what you say, on Assistant (`logging.turns.enabled`, off); `logging.turns.keep_days` |

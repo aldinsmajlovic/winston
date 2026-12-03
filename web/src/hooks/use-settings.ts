@@ -97,7 +97,7 @@ const under = (path: Path, section: string[]) =>
 export type SettingsPageInfo = { to: string; label: string; sections: string[][]; views?: string[][] }
 
 export const settingsPages: SettingsPageInfo[] = [
-  { to: '/status', label: 'Status', sections: [['engines'], ['logging'], ['control'], ['version']] },
+  { to: '/status', label: 'Status', sections: [['engines'], ['logging'], ['control'], ['spending'], ['version']] },
   { to: '/assistant', label: 'Assistant', sections: [['assistant'], ['region'], ['memory'], ['logging', 'turns']] },
   { to: '/brain', label: 'Brain', sections: [['llm'], ['engines', 'llm']] },
   { to: '/voice', label: 'Voice', sections: [['tts'], ['stt'], ['engines', 'tts'], ['engines', 'stt']] },

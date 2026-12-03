@@ -42,7 +42,7 @@ from winston.core import pipecat_fixes  # noqa: F401  (patches Pipecat on import
 from winston.config.schema import WinstonConfig
 from winston.core import lines
 from winston.core import persona as persona_file
-from winston.core import directory, guard, lockdown, region
+from winston.core import directory, guard, lockdown, region, usage
 from winston.core.anthropic_chat import AnthropicChat
 from winston.core.common import Once, entity_names, failure_words, key, log_event, rewrap, words_pattern
 from winston.core.diary import Diary
@@ -218,12 +218,14 @@ def api_key(env_name: str | None) -> str:
     return key
 
 
-def chat_client(cfg: WinstonConfig, timeout: float) -> AsyncOpenAI | AnthropicChat:
-    """A client for one-off brain calls (the diary, extensions' background asks), by llm.provider."""
+def chat_client(cfg: WinstonConfig, timeout: float, who: str) -> usage.Metered:
+    """A client for one-off brain calls (the diary, extensions' background asks), by llm.provider, each reply's
+    usage noted as who's (core/usage)."""
     c = cfg.llm
     if c.provider == "anthropic":
-        return AnthropicChat(api_key(c.api_key_env), c.base_url, timeout=timeout)
-    return AsyncOpenAI(base_url=c.base_url, api_key=api_key(c.api_key_env), timeout=timeout)
+        return usage.Metered(AnthropicChat(api_key(c.api_key_env), c.base_url, timeout=timeout), c.base_url, who)
+    return usage.Metered(AsyncOpenAI(base_url=c.base_url, api_key=api_key(c.api_key_env), timeout=timeout),
+                         c.base_url, who)
 
 
 async def check_brain(cfg: WinstonConfig):
@@ -232,7 +234,7 @@ async def check_brain(cfg: WinstonConfig):
     from winston.api.options import BrainCheck, served_model
     t0 = time.perf_counter()
     try:
-        await chat_client(cfg, timeout=20).chat.completions.create(
+        await chat_client(cfg, timeout=20, who="check").chat.completions.create(
             model=served_model(cfg), messages=[{"role": "user", "content": "."}], max_tokens=1)
     except Exception as e:                                              # noqa: BLE001
         return BrainCheck(ok=False, text=brain_health.failed("check", e))
@@ -474,10 +476,10 @@ class WinstonLLM(OpenAILLMService):
                  own: list[Own] | None = None, assistant: str = "", anthropic_api: bool = False,
                  cfg: WinstonConfig | None = None, channel: str = "?", **kwargs):
         self._anthropic = anthropic_api         # read by create_client, which the parent's __init__ calls
+        self._channel = channel                 # where its requests come from, for the Brain's Log and usage; too
         super().__init__(*args, **kwargs)
         self._home, self._control, self._effort = home, control, effort.strip()
         self._own, self._assistant = own or [], assistant
-        self._channel = channel                 # where its requests come from, for the Brain's Log
         self._cfg = cfg                         # for lines said in his reply language
         self.ended = False          # the turn ended quietly on purpose (quiet_after); the channel resets it
         self._think = False
@@ -492,9 +494,10 @@ class WinstonLLM(OpenAILLMService):
         self.guarded, self.place = False, ""
 
     def create_client(self, api_key=None, base_url=None, **kwargs):
-        if self._anthropic:
-            return AnthropicChat(api_key, base_url)
-        return super().create_client(api_key=api_key, base_url=base_url, **kwargs)
+        """Every request's usage noted as this channel's (core/usage): replies, warm-ups, the guard's asks."""
+        client = AnthropicChat(api_key, base_url) if self._anthropic else \
+            super().create_client(api_key=api_key, base_url=base_url, **kwargs)
+        return usage.Metered(client, base_url or "", self._channel)
 
     def bind(self, tools: list[str]):
         """The brain's tools are known: find each shortcut's tool. An HA script (script.x) is the MCP tool

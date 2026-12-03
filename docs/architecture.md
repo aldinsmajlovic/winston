@@ -66,8 +66,11 @@ flowchart TB
 - **Live feed** (`core/live.py`): what Winston hears, says and does, as events (state, what you said,
   reply pieces, tool calls, announcements, and while he speaks the level of his voice as it plays,
   streamed but never kept). The voice process posts them to `POST /api/live`, which takes only what a
-  channel posts (state, what was heard, reply pieces, tool calls, turns, levels), never a confirmation,
-  lockdown, announcement or nudge; web chat publishes in process, and pages read `GET /api/live`. The browser's voice connects through
+  channel posts (state, what was heard, reply pieces, tool calls, turns, levels, his speech), never a
+  confirmation, lockdown, announcement or nudge; web chat publishes in process, and pages read `GET /api/live`.
+  His speech itself (each piece of audio timed to when it plays, and a cut when he is cut short) skips the
+  pages and the history: it goes with each state to extensions with the `voice` permission
+  (`GET /api/ext/v1/voice`), such as [Face](face.md). The browser's voice connects through
   `/api/voice/offer` and the Talk page reads aloud through `POST /api/speak`, so the UI needs only
   winstond's origin.
 - **Rooms** (`core/rooms.py`): a box and the browser sessions set to its room share one conversation,
@@ -261,7 +264,7 @@ for the sidebar's dots and the Save confirm. `*` in a section matches any one ke
 
 | Page | Sections |
 | --- | --- |
-| Status | `engines`, `logging`, `control`, `version` |
+| Status | `engines`, `logging`, `control`, `spending`, `version` |
 | Assistant | `assistant`, `region`, `memory`, `logging.turns` |
 | Brain | `llm`, `engines.llm` |
 | Voice | `tts`, `stt`, `engines.tts`, `engines.stt` |

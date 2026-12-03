@@ -33,6 +33,7 @@ class Permissions(BaseModel):
     tools: Literal["read", "act"] | None = Field(None, description="Call the brain's own tools (Home Assistant's "
                                                                    "and other extensions'): read ones, or read and "
                                                                    "act ones; never a restricted one (ctx.tools).")
+    voice: bool = Field(False, description="His state in each room and his speech as it plays (ctx.voice).")
 
 
 def refusal(perms: Permissions, op: str, params: dict[str, Any],
@@ -62,6 +63,8 @@ def refusal(perms: Permissions, op: str, params: dict[str, Any],
         return "this extension has no speakers permission"
     if op.startswith("tools.") and perms.tools is None:
         return "this extension has no tools permission"
+    if op == "voice" and not perms.voice:
+        return "this extension has no voice permission"
     return None
 
 
@@ -83,6 +86,10 @@ class Manifest(BaseModel):
     icon: str = "puzzle"
     api: int
     permissions: Permissions = Field(default_factory=Permissions)
+    page: str | None = Field(None, description="A folder of its own, beside its file, that winstond serves as its "
+                                              "page at /ext/<id>/ (ctx.page).")
+    memory_mb: int | None = Field(None, ge=50, le=16000, description="The least Computer memory limit it runs "
+                                                                     "with, for one that loads a model.")
     dependencies: list[str] = Field(default_factory=list,
                                     description="What it needs besides winston-sdk (the standard key).")
     source: str = Field("", description="The file or folder it was read from.")

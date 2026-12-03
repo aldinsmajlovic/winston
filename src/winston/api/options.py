@@ -10,6 +10,7 @@ import inspect
 import json
 import os
 import re
+import time
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
@@ -23,7 +24,7 @@ from pydantic import BaseModel
 from winston.config import data_dir, repo_root
 from winston.config.presets import LLM
 from winston.config.schema import WinstonConfig, server_root
-from winston.core import memory
+from winston.core import memory, speech
 from winston.core.common import ascii_letters, failure_words
 from winston.core.voices import clones
 from winston.providers.home_assistant import HomeAssistant, state_text
@@ -48,6 +49,8 @@ class ModelFacts(BaseModel):
     points: list[list[int]] | None = None   # MiB by K tokens of context (config/memory.py), measured or from bytes
     measured: bool = False
     price: list[float] | None = None    # a hosted model's dollars per million tokens, in and out
+    cost: str | None = None             # a price not by token, in words: "$40 per million characters"
+    first_sound_ms: int | None = None   # a hosted speech model's median time to first sound, the last half hour
 
 
 class Choice(BaseModel):
@@ -103,6 +106,20 @@ def _key_for(env: str | None, saved: str | None, url: str) -> str:
     unsaved draft), and a GET can come from any web page the browser has open: an <img> pointed at
     /api/options/llm_models?base_url=<theirs> would otherwise hand them the key."""
     return _secret(env) if _same_server(saved, url) else ""
+
+
+def speech_key(cfg: WinstonConfig, url: str, env: str | None = None) -> str:
+    """The key for a speech server the Voice page tries before saving: the saved server's own, or a voice
+    preset's (its address and key variable are this code's, not the request's). Any other address or variable
+    gets none until saved, so a draft cannot send a secret elsewhere. With no variable named, the one that
+    belongs to the address."""
+    from winston.config.presets import presets
+    known = [(cfg.tts.base_url, cfg.tts.api_key_env)] + [
+        ((s := p.get("settings", {}).get("tts", {})).get("base_url"), s.get("api_key_env")) for p in presets("tts")]
+    for u, e in known:
+        if e and _same_server(u, url) and env in (None, e):
+            return _secret(e)
+    return ""
 
 
 def _control_hosts(cfg: WinstonConfig, params: dict) -> Options:
@@ -694,38 +711,139 @@ def _ollama_facts(name: str, block: str, size: int | None) -> ModelFacts:
                       tags=[c for c in chips if c not in sizes], sizes=sizes)
 
 
-def _speech_voices(m: dict) -> list[str]:
-    """A hosted speech model's voices, as OpenRouter's /audio/speech/models lists them."""
-    return [v for o in m.get("output_modalities") or [] if isinstance(o, dict)
-            for v in (((o.get("supported_parameters") or {}).get("voice") or {}).get("values") or [])]
-
-
 async def _speech_get(cfg: WinstonConfig, path: str, params: dict):
     """GET a path under the speech server's API address (the draft's or the saved one), with its key if set."""
     url = (params.get("base_url") or cfg.tts.base_url).rstrip("/")
-    key = _key_for(cfg.tts.api_key_env, cfg.tts.base_url, url)
+    key = speech_key(cfg, url, params.get("api_key_env"))
     async with httpx.AsyncClient(timeout=TIMEOUT) as c:
         r = await c.get(url + path, headers={"Authorization": f"Bearer {key}"} if key else None)
     r.raise_for_status()
     return r.json()
 
 
-async def _tts_models(cfg: WinstonConfig, params: dict) -> Options:
-    """A hosted voice's models, each with how many voices it has. OpenRouter lists them at /audio/speech/models;
-    a server that does not leaves the field a text box."""
+def _dollars(x: float) -> str:
+    """ "$40", "$0.15", "$0.0023"."""
+    return f"${x:,.2f}".removesuffix(".00") if x >= 0.01 else f"${x:.2g}"
+
+
+def _speech_cost(p: dict) -> str | None:
+    """A hosted speech model's price in words, from OpenRouter's per-unit prices: by character of text when only
+    the text is priced, by second of speech when only the speech is (Seed Audio), else by token (Gemini)."""
     try:
-        models = (await _speech_get(cfg, "/audio/speech/models", params))["data"]
+        i, o = float(p.get("prompt") or 0), float(p.get("completion") or 0)
+    except (TypeError, ValueError):
+        return None
+    if i < 0 or o < 0:
+        return None
+    if i == o == 0:
+        return "Free"
+    if not o:
+        return f"{_dollars(i * 1e6)} per million characters"
+    if not i:
+        return f"{_dollars(o * 60)} per minute of speech"
+    return f"{_dollars(i * 1e6)} in, {_dollars(o * 1e6)} out per million tokens"
+
+
+# A speech model's endpoint as OpenRouter describes it (price, live latency), by API address and model, with
+# when it was read: kept ten minutes, as the latency is the last half hour's.
+_endpoints: dict[tuple[str, str], tuple[float, dict | None]] = {}
+ENDPOINT_SECS = 600
+
+
+async def _speech_endpoints(cfg: WinstonConfig, params: dict, ids: list[str]) -> dict[str, dict | None]:
+    """Each model's first endpoint from <API address>/models/<id>/endpoints, where the server has that
+    (OpenRouter); None where it does not."""
+    url = (params.get("base_url") or cfg.tts.base_url).rstrip("/")
+    key = speech_key(cfg, url, params.get("api_key_env"))
+    now = time.monotonic()
+    stale = [i for i in ids if now - _endpoints.get((url, i), (-ENDPOINT_SECS, None))[0] >= ENDPOINT_SECS]
+
+    async def read(c: httpx.AsyncClient, i: str):
+        try:
+            r = await c.get(f"{url}/models/{i}/endpoints")
+            r.raise_for_status()
+            _endpoints[(url, i)] = (now, (r.json()["data"]["endpoints"] or [None])[0])
+        except Exception:                                               # noqa: BLE001
+            _endpoints[(url, i)] = (now, None)
+    if stale:
+        async with httpx.AsyncClient(timeout=TIMEOUT, headers={"Authorization": f"Bearer {key}"} if key else None) as c:
+            await asyncio.gather(*(read(c, i) for i in stale))
+    return {i: _endpoints[(url, i)][1] for i in ids}
+
+
+def _first_sound_ms(e: dict) -> int | None:
+    """OpenRouter's median time to first sound over the last half hour, when anyone used the model in it."""
+    p50 = ((((e.get("perf_last_30m_by_workload") or {}).get("tts") or {}).get("latency")) or {}).get("p50")
+    return round(p50) if isinstance(p50, int | float) else None
+
+
+async def _tts_models(cfg: WinstonConfig, params: dict) -> Options:
+    """A hosted voice's models, for the model picker: how many voices each has, whether it clones a clip, and
+    where the server says (OpenRouter) its price and how soon it starts. OpenRouter lists them at
+    /audio/speech/models; a server that does not leaves the field a text box."""
+    try:
+        models = [m for m in (await _speech_get(cfg, "/audio/speech/models", params))["data"] if m.get("id")]
     except Exception as e:                                              # noqa: BLE001
         return Options(name="tts_models", choices=[], ok=False,
                        source=f"Can't list the speech server's models: {failure_words(e)}")
-    choices = [Choice(value=m["id"], label=m.get("name") or m["id"],
-                      hint=f"{n} voices" if (n := len(_speech_voices(m))) else None) for m in models if m.get("id")]
-    return Options(name="tts_models", choices=choices, source=params.get("base_url") or cfg.tts.base_url)
+    url = params.get("base_url") or cfg.tts.base_url
+    ends = await _speech_endpoints(cfg, params, [m["id"] for m in models])
+    choices = []
+    for m in models:
+        n, e = len(speech.voices(m)), ends[m["id"]] or {}
+        choices.append(Choice(
+            value=m["id"], label=m["id"], group=urlparse(url).hostname, hint=f"{n} voices" if n else None,
+            facts=ModelFacts(description=m.get("description") or None, tags=["clones"] if speech.clones(m) else [],
+                             cost=_speech_cost(e.get("pricing") or {}) if e else None,
+                             first_sound_ms=_first_sound_ms(e) if e else None)))
+    return Options(name="tts_models", choices=choices, source=url)
+
+
+def _voice_label(v: str) -> tuple[str, str | None]:
+    """A provider's voice name as a label and a group: "en-US-Harper:MAI-Voice-2.1" is Harper under en-US,
+    "george" is George, "Zephyr" stays."""
+    name = v.split(":", 1)[0]
+    if m := re.fullmatch(r"([a-z]{2,3}-[A-Z]{2})-(.+)", name):
+        return m[2], m[1]
+    return (name.capitalize() if name.islower() else name), None
+
+
+def _clips() -> list[tuple[str, str, str]]:
+    """The clips in voices/ that are voices, as (name, folder, file name): a friend's clone and its consent
+    recording are not among them (a clone is listed by the friend's name, a consent recording never)."""
+    voices = data_dir() / "voices"
+    cloned = {c.voice for c in clones()}
+    out = []
+    for wav in sorted(voices.rglob("*.wav")) if voices.is_dir() else []:
+        rel = wav.relative_to(voices).with_suffix("").as_posix()
+        if rel in cloned or (rel.startswith(speech.FRIENDS) and rel.endswith(".consent")):
+            continue
+        folder, _, stem = rel.rpartition("/")
+        out.append((rel, folder, stem))
+    return out
+
+
+def _hosted_voices(info: dict, model: str, url: str) -> Options:
+    """A hosted model's voices: its own (grouped by language where the name says it), its default when it names
+    none, and when it clones, the clips here, each sent with every line. A friend's clone is shown but not
+    offered: their consent was to cloning on this computer."""
+    names = speech.voices(info)
+    choices = [] if names else [Choice(value=speech.DEFAULT, label="The model's own voice")]
+    for v in names:
+        label, group = _voice_label(v)
+        choices.append(Choice(value=v, label=label, group=group))
+    if speech.clones(info):
+        clone_group = "Cloned from your clips"
+        choices += [Choice(value=rel, label=f"{folder}/{stem}" if folder else stem, group=clone_group,
+                           hint="sent with each line") for rel, folder, stem in _clips()]
+        choices += [Choice(value=c.voice, label=c.name, group=clone_group, disabled=True,
+                           hint="a friend's voice stays on this computer") for c in clones()]
+    return Options(name="voices", source=f"{model} at {url}", choices=choices)
 
 
 async def _voices(cfg: WinstonConfig, params: dict) -> Options:
     url = (params.get("base_url") or cfg.tts.base_url).rstrip("/").removesuffix("/v1")
-    local = url.startswith(("http://127.", "http://localhost"))
+    local = speech.is_local(url)
     health: dict = {}
     trouble = None
     try:
@@ -735,29 +853,20 @@ async def _voices(cfg: WinstonConfig, params: dict) -> Options:
     except Exception as e:                                              # noqa: BLE001
         trouble = f"Can't reach the voice server: {failure_words(e)}"
     if not local and not trouble and not health:
-        # A hosted voice: the provider's voices for the model. A clip here is no voice there.
+        # A hosted voice: what the provider says of the model. A clip here is a voice there only to clone.
         model = params.get("model") or cfg.tts.model
         try:
-            names = _speech_voices(await _speech_get(cfg, f"/audio/speech/models/{model}", params))
+            info = await _speech_get(cfg, f"/audio/speech/models/{model}", params)
         except Exception:                                               # noqa: BLE001
-            names = []
-        if names:
-            return Options(name="voices", source=f"{model} at {url}",
-                           choices=[Choice(value=v, label=v.capitalize()) for v in names])
+            info = None
+        if isinstance(info, dict) and info.get("id"):
+            return _hosted_voices(info, model, url)
     default = health.get("default_voice") if local else None
     voices = data_dir() / "voices"
-    # A clone is listed by the friend's name; its consent recording is a record, never a voice.
     cloned = {c.voice: c for c in clones()}
-    consent = {f"friends/{c.slug}.consent" for c in cloned.values()}
-    choices: list[Choice] = []
-    for wav in sorted(voices.rglob("*.wav")) if voices.is_dir() else []:
-        rel = wav.relative_to(voices).with_suffix("").as_posix()
-        if rel in consent or rel in cloned or (rel.startswith("friends/") and rel.endswith(".consent")):
-            continue
-        # A clip in a folder is listed by its file name under the folder's name.
-        folder, _, stem = rel.rpartition("/")
-        choices.append(Choice(value=rel, label=stem, group=folder or "Your clips",
-                              hint="server default" if rel == default else None))
+    # A clip in a folder is listed by its file name under the folder's name.
+    choices = [Choice(value=rel, label=stem, group=folder or "Your clips", hint="server default" if rel == default else None)
+               for rel, folder, stem in _clips()]
     for v, c in cloned.items():
         choices.append(Choice(value=v, label=c.name, group="Your voices",
                               hint="server default" if v == default else None))
@@ -766,7 +875,7 @@ async def _voices(cfg: WinstonConfig, params: dict) -> Options:
         builtin = health.get("builtin_voices", [])
         name = cloned[default].name if default in cloned else \
             default.capitalize() if default in builtin else default and default.rpartition("/")[2]
-        choices.insert(0, Choice(value="onyx", label=f"Server default: {name}" if name else "Server default"))
+        choices.insert(0, Choice(value=speech.DEFAULT, label=f"Server default: {name}" if name else "Server default"))
     for v in health.get("builtin_voices", []):
         choices.append(Choice(value=v, label=v.capitalize(), group="Built in",
                               hint="server default" if v == default else None))

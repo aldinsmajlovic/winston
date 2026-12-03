@@ -346,7 +346,7 @@ async def hosted_voice():
     return [(c.value, c.label, c.hint) for c in models.choices], [c.value for c in voices.choices]
 
 check("a hosted voice's models and the model's voices", asyncio.run(hosted_voice()),
-      ([("el/flash", "EL: Flash", "2 voices"), ("x/plain", "x/plain", None)], ["george", "sarah"]))
+      ([("el/flash", "el/flash", "2 voices"), ("x/plain", "x/plain", None)], ["george", "sarah"]))
 
 # Hosted hearing: OpenRouter lists what it hears with at /audio/transcriptions/models, and its chat models at
 # /models, which were offered as Running (found 2026-12-02). A server without that list (a local one) keeps /models.

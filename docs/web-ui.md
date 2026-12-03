@@ -147,7 +147,8 @@ From the top:
 
 - **Needs you**, only when something does: an engine or channel that failed or stopped responding,
   with Log, Restart and a link to its page; an extension that needs a key or is on but not running,
-  with a link to it; Home Assistant set up but out of reach. Saved settings that wait for a restart are
+  with a link to it; Home Assistant set up but out of reach; spending past 80% of the monthly budget,
+  with Show spending. Saved settings that wait for a restart are
   said once, in the header, with one Restart.
 - **Set up next**, only while one applies: connect Home Assistant, choose the devices he may use, add
   a room box.
@@ -168,6 +169,9 @@ From the top:
 - **Custom engines**, once there is one: servers Winston starts and keeps running, which nothing uses
   until a setting points at their address. Each row opens its page at `/status/engines/<name>`, which
   shows How it runs open.
+- **Spending**: this month's cost against the monthly budget, a row per model with its calls, tokens
+  or minutes heard and cost, who asked, the provider's own count for its key, and Monthly budget
+  ([usage](usage.md)).
 - **Lockdown**: whether it is on and since when, what it does ([lockdown](lockdown.md)), and Turn on
   or Turn off, which act at once. Off from here needs no phone, since while it is on only his computer
   opens these pages.
@@ -381,9 +385,10 @@ models that run that way, the recommended one first:
 | --- | --- | --- |
 | The processor | Pocket TTS | Fluid Speech Pro (recommended), Parakeet |
 | The graphics card | Breeze TTS 2 (recommended), Chatterbox-Turbo, Qwen3-TTS, VoxCPM2, Gepard | Qwen3-ASR 0.6B (recommended), 1.7B |
-| Hosted | the provider's model, typed | the provider's model, typed |
+| Hosted | the provider's models, with price, time to first sound and which clone a clip ([voices](voices.md#picking-a-model)) | the provider's model, typed |
 
-Picking a way picks its recommended model. A hearing model set in config.yaml that no preset names shows
+Picking a way picks its recommended model. A hosted voice is heard with Hear this voice before saving,
+as nothing here has to start for it; a local one waits for Save and a restart of speaking. A hearing model set in config.yaml that no preset names shows
 under Model by its name. On a computer where no NVIDIA card answers, The graphics card is greyed out and
 says so, unless it is the saved pick.
 

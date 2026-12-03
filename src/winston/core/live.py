@@ -9,10 +9,15 @@ A LiveObserver in a channel's pipeline turns frames into events:
 
 Replies stream as `reply` pieces closed by `reply_end`; the stored history keeps each reply and each
 tool call as one event, so a page that connects late gets whole lines, not tokens. While he speaks, a
-`level` event says how loud his voice is as it plays, for his mark; levels are streamed, never kept."""
+`level` event says how loud his voice is as it plays, for his mark; levels are streamed, never kept.
+
+His voice itself (`speech` pieces timed to when they play, and `cut` when he is cut short) goes only to
+the voice stream, with every `state`: extensions with the `voice` permission read it
+(`GET /api/ext/v1/voice`). It never reaches the live feed's pages or its history."""
 from __future__ import annotations
 
 import asyncio
+import base64
 import math
 import time
 import uuid
@@ -23,10 +28,11 @@ from typing import Literal
 import httpx
 import numpy as np
 from loguru import logger
-from pipecat.frames.frames import (BotStartedSpeakingFrame, BotStoppedSpeakingFrame, FunctionCallResultFrame,
-                                   FunctionCallsStartedFrame, InterruptionFrame, LLMFullResponseEndFrame,
-                                   LLMFullResponseStartFrame, LLMTextFrame, TranscriptionFrame, TTSAudioRawFrame,
-                                   UserStartedSpeakingFrame, UserStoppedSpeakingFrame)
+from pipecat.frames.frames import (AggregatedTextFrame, BotStartedSpeakingFrame, BotStoppedSpeakingFrame,
+                                   FunctionCallResultFrame, FunctionCallsStartedFrame, InterruptionFrame,
+                                   LLMFullResponseEndFrame, LLMFullResponseStartFrame, LLMTextFrame,
+                                   TranscriptionFrame, TTSAudioRawFrame, TTSTextFrame, UserStartedSpeakingFrame,
+                                   UserStoppedSpeakingFrame)
 from pipecat.observers.base_observer import BaseObserver, FramePushed
 from pydantic import BaseModel
 
@@ -56,12 +62,15 @@ class LiveEvent(BaseModel):
     tool line.
     level: room, loudness (0 to 1): how loud his voice is as it plays, every 50 ms while he speaks. Streamed, never
     kept in the history.
-    lockdown: on, since (when it went on), by (who changed it)."""
+    lockdown: on, since (when it went on), by (who changed it).
+    speech: room, audio (base64 16-bit mono PCM), rate, at (when it plays, Unix time), text (the sentence as
+    written, sound tags kept, on its first piece): his voice, for the voice stream only.
+    cut: room: he was cut short; what was still to play will not."""
     id: str = ""
     ts: float = 0
     channel: str
     type: Literal["state", "user", "reply", "reply_end", "tool", "announcement", "error", "mic", "confirm", "nudge",
-                  "turn", "conversation", "level", "lockdown"]
+                  "turn", "conversation", "level", "lockdown", "speech", "cut"]
     state: State | None = None
     text: str | None = None
     reply: str | None = None
@@ -78,6 +87,9 @@ class LiveEvent(BaseModel):
     since: float | None = None
     by: str | None = None
     loudness: float | None = None                   # not `level`: a nudge's own events carry that
+    audio: str | None = None                        # speech
+    rate: int | None = None
+    at: float | None = None
 
 
 class Feed:
@@ -90,6 +102,7 @@ class Feed:
         self._state: dict[str, LiveEvent] = {}         # latest state per channel
         self._mic: dict[str, LiveEvent] = {}           # latest mic holder per room
         self._subs: set[asyncio.Queue] = set()
+        self._voice: set[asyncio.Queue] = set()        # the voice stream's readers (extensions with `voice`)
         self.talked_at = 0.0                            # the last word heard or said, any channel
 
     def talking(self, secs: float = 30) -> bool:
@@ -99,6 +112,14 @@ class Feed:
     def publish(self, ev: LiveEvent) -> LiveEvent:
         ev.id = ev.id or uuid.uuid4().hex[:12]
         ev.ts = ev.ts or time.time()
+        if ev.type in ("speech", "cut", "state"):
+            for q in list(self._voice):
+                try:
+                    q.put_nowait(ev)
+                except asyncio.QueueFull:                   # a reader that fell behind loses this piece
+                    pass
+            if ev.type != "state":
+                return ev
         if ev.type in ("user", "reply", "tool") or (ev.type == "state" and ev.state in ("listening", "thinking",
                                                                                           "speaking")):
             self.talked_at = max(self.talked_at, time.time())
@@ -145,6 +166,15 @@ class Feed:
 
     def unsubscribe(self, q: asyncio.Queue):
         self._subs.discard(q)
+
+    def subscribe_voice(self) -> asyncio.Queue:
+        """The voice stream: each `state`, `speech` and `cut` from now on."""
+        q: asyncio.Queue = asyncio.Queue(maxsize=2000)
+        self._voice.add(q)
+        return q
+
+    def unsubscribe_voice(self, q: asyncio.Queue):
+        self._voice.discard(q)
 
 
 # Tool labels: (running, done, failed) verb phrases; {t} is the target, {q} a quoted argument.
@@ -288,6 +318,7 @@ class LiveObserver(BaseObserver):
         self._meter: asyncio.Task | None = None
         self._finished = False                          # the channel's reply is all in; idle once it has played
         self._said: State | None = None                 # the last state this observer sent
+        self._sentence: str | None = None               # the sentence whose audio comes next, for `speech`
 
     def _emit(self, type_: str, **fields):
         self._sink(LiveEvent(channel=self.channel, type=type_, **fields))
@@ -303,6 +334,10 @@ class LiveObserver(BaseObserver):
         for i in range(0, len(f.audio), step):
             self._levels.append((start + i / rate, loudness(f.audio[i:i + step])))
         self._played = start + len(f.audio) / rate
+        # ponytail: mono assumed (every voice server here is); a stereo voice would need its channels mixed
+        self._emit("speech", room=self.room, audio=base64.b64encode(f.audio).decode(), rate=f.sample_rate,
+                   at=round(time.time() + start - time.perf_counter(), 3), text=self._sentence)
+        self._sentence = None
         if self._meter is None or self._meter.done():
             self._meter = asyncio.get_running_loop().create_task(self._run_meter())
 
@@ -339,6 +374,8 @@ class LiveObserver(BaseObserver):
 
     def _cut(self):
         """He was cut short: what is queued will not play."""
+        if self._spoken and self._played > time.perf_counter():
+            self._emit("cut", room=self.room)
         self._levels.clear()
         self._played, self._finished = 0.0, False
 
@@ -361,6 +398,8 @@ class LiveObserver(BaseObserver):
         if isinstance(f, TTSAudioRawFrame):
             if self._spoken:
                 self._queue_audio(f)
+        elif isinstance(f, AggregatedTextFrame) and not isinstance(f, TTSTextFrame) and f.will_be_spoken:
+            self._sentence = f.text
         elif isinstance(f, InterruptionFrame):
             self._cut()
         elif isinstance(f, UserStartedSpeakingFrame):

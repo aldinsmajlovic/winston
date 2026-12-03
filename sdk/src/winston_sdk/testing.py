@@ -218,7 +218,20 @@ class FakeServices:
                 name = p["key"] if p.get("entry") is None else f"{p['key']}[{p['entry']}]"
                 h.entities[name] = p["value"]
                 return None
+            case "page.send":
+                if not h.ext.manifest.page:
+                    raise NotPermitted("this extension has no page")
+                h.page_sent.append(p["data"])
+                return h.pages_open
         raise AssertionError(f"unknown operation {op}")
+
+    async def stream(self, op: str) -> Any:
+        if (why := refusal(self.h.ext.manifest.permissions, op, {})) is not None:
+            raise NotPermitted(why)
+        if op != "voice":
+            raise AssertionError(f"unknown stream {op}")
+        while True:
+            yield await self.h.voice_events.get()
 
 
 class Harness:
@@ -248,6 +261,9 @@ class Harness:
         self.speaker_count = 1                                          # connected speakers, as winstond answers
         self.speaker_volume: float | None = 0.5                         # its own volume (None: unknown)
         self.quota_used: dict[tuple[str, str], int] = {}
+        self.voice_events: asyncio.Queue[dict[str, Any]] = asyncio.Queue()   # what ctx.voice.events() reads
+        self.page_sent: list[Any] = []                                  # what ctx.page.send sent
+        self.pages_open = 1                                             # open copies of its page, as winstond answers
         self.log: list[tuple[str, str]] = []
         self._folder = tempfile.mkdtemp(prefix=f"winston-{self.ext.manifest.id}-")
         self.rt = Runtime(self.ext, services=FakeServices(self), clock=self.clock, state_dir=self._folder,
@@ -338,6 +354,13 @@ class Harness:
     async def set_entity(self, key: str, value: Any, entry: str | None = None) -> None:
         await self._start()
         self._ok(await self.rt.entity(key, entry, value))
+
+    def voice(self, type: str, room: str | None = None, *, state: str | None = None, audio: bytes = b"",
+              rate: int = 0, at: float = 0.0, text: str | None = None) -> None:
+        """Something for ctx.voice.events() to yield, as winstond would send it (see VoiceEvent)."""
+        import base64
+        self.voice_events.put_nowait({"type": type, "room": room, "state": state, "rate": rate, "at": at,
+                                      "text": text, "audio": base64.b64encode(audio).decode()})
 
     async def hook(self, name: str, /, json: Any = None, headers: dict[str, str] | None = None) -> Any:
         await self._start()

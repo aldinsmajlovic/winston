@@ -28,9 +28,12 @@ async def main():
     tts = vp.build_tts()
     tts._sample_rate = vp.CFG.tts.sample_rate          # a pipeline's StartFrame sets it
 
-    def ask_server(**kwargs):
-        raise Asked(kwargs["voice"])
-    tts._client.audio.speech.with_streaming_response.create = ask_server
+    def asked(field: str):
+        """A speech client that raises Asked with the request body's field instead of reaching a server."""
+        def handler(req: httpx.Request):
+            raise Asked(json.loads(req.content)[field])
+        return httpx.AsyncClient(base_url="http://speech.test/v1", transport=httpx.MockTransport(handler))
+    tts._http = asked("voice")
 
     async def frames(text: str) -> list:
         return [f async for f in tts.run_tts(text, "c")]
@@ -61,7 +64,7 @@ async def main():
     os.environ["TAKES_TEST_KEY"] = "k"
     hosted = vp.build_tts(cfg)
     hosted._sample_rate = cfg.tts.sample_rate
-    hosted._client.audio.speech.with_streaming_response.create = lambda **kw: (_ for _ in ()).throw(Asked(kw["model"]))
+    hosted._http = asked("model")
     try:
         [f async for f in hosted.run_tts("Done, sir.", "c")]
         check("a hosted voice is asked with tts.model", "server not asked", "elevenlabs/eleven-flash-v2.5")

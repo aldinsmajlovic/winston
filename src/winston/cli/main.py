@@ -161,6 +161,34 @@ def status():
         print(f"  ▲ {_lockdown_line(lock.json())}")
 
 
+def _usd(x: float | None) -> str:
+    return "-" if x is None else f"${x:.2f}" if x >= 0.01 or x == 0 else f"${x:.4f}"
+
+
+@app.command(name="usage")
+def usage_cmd():
+    """This month's brain and hearing use: tokens, seconds heard, and what it cost where that is known."""
+    u = _ok(_call("GET", "/api/usage", timeout=20))
+    note = " (part estimated)" if u["estimated"] else ""
+    budget = f" of a ${u['budget']:.2f} budget ({u['month'] / u['budget']:.0%})" if u["budget"] else ""
+    print(f"  today {_usd(u['today'])}, this month {_usd(u['month'])}{budget}{note}")
+    if u["unreported"]:
+        print(f"  {u['unreported']} hosted calls said nothing of their cost")
+    for r in u["rows"]:
+        used = f"{r['secs'] / 60:.1f} min heard" if r["slot"] == "hearing" else \
+            f"{r['tokens_in']:,} in ({r['cached']:,} cached), {r['tokens_out']:,} out"
+        cost = {"local": "local", "unreported": "not reported"}.get(r["how"], _usd(r["cost"]) +
+                                                                     (" est." if r["how"] == "estimated" else ""))
+        print(f"  {r['slot']:<8} {r['model'][:40]:<40} {r['calls']:>5} calls  {used:<34} {cost}")
+    if u["who"]:
+        print("  by who asked: " + ", ".join(f"{w['who']} {w['calls']}" + (f" {_usd(w['cost'])}" if w["cost"] else "")
+                                             for w in u["who"]))
+    for a in u["accounts"]:
+        left = f", {_usd(a['remaining'])} left of {_usd(a['limit'])}" if a["limit"] is not None else ""
+        print(f"  {a['host']} account ({a['key_env']}): today {_usd(a['today'])}, this month {_usd(a['month'])} "
+              f"(UTC){left}")
+
+
 def _lockdown_line(s: dict) -> str:
     """'lockdown on since 20:14 (by cli)' or 'lockdown off'. An unreadable state file has no since."""
     if not s["on"]:

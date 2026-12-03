@@ -24,6 +24,9 @@ export function humanize(key: string): string {
   return capitalize(key.replaceAll('_', ' '))
 }
 
+/** "$0.80", "$0.0012": US dollars to the cent, or two digits below a cent. */
+export const usd = (x: number) => `$${x === 0 || x >= 0.01 ? x.toFixed(2) : Number(x.toPrecision(2))}`
+
 /** "16.4 GB", or "120 MB" under a tenth of a gigabyte (at least 1 MB unless nothing), as the server words sizes. */
 export function size(bytes: number): string {
   return bytes >= 1e8 ? `${(bytes / 1e9).toFixed(1)} GB` : `${bytes ? Math.max(1, Math.round(bytes / 1e6)) : 0} MB`

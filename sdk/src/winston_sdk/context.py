@@ -3,10 +3,11 @@ reaches winstond, Home Assistant or the network, and is awaited."""
 from __future__ import annotations
 
 import asyncio
+import base64
 import os
 import sys
 import time as _time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -225,6 +226,53 @@ class _Speakers:
         return (await self._ctx._call("speakers.volume", level=level, change=change))["volume"]
 
 
+@dataclass
+class VoiceEvent:
+    """One thing from `ctx.voice.events()`, by `type`:
+    - "state": his `state` in `room` changed (idle, listening, thinking or speaking).
+    - "speech": a piece of what he says, as 16-bit mono PCM `audio` at `rate`, which starts playing at `at`
+      (Unix time, as time.time()). The first piece of a sentence carries its `text` as written, sound tags
+      such as [laugh] kept.
+    - "cut": he was cut short in `room`; pieces still to play there will not.
+    `room` is None for a channel that is in no room (the Talk page's microphone with no room picked)."""
+    type: str
+    room: str | None = None
+    state: str | None = None
+    audio: bytes = b""
+    rate: int = 0
+    at: float = 0.0
+    text: str | None = None
+
+    @classmethod
+    def of(cls, d: dict[str, Any]) -> VoiceEvent:
+        return cls(d["type"], d.get("room"), d.get("state"), base64.b64decode(d.get("audio") or ""),
+                   int(d.get("rate") or 0), float(d.get("at") or 0), d.get("text"))
+
+
+class _Voice:
+    """What he says, as he says it (needs `voice`): his state in each room and his speech, timed to when it
+    plays. Read it in an `@ext.background` task; nothing is kept for a reader that was not there."""
+
+    def __init__(self, ctx: Ctx):
+        self._ctx = ctx
+
+    async def events(self) -> AsyncIterator[VoiceEvent]:
+        async for d in self._ctx._rt.services.stream("voice"):
+            yield VoiceEvent.of(d)
+
+
+class _Page:
+    """Its page (the manifest's `page`): what `send` sends reaches every open copy of the page as a
+    server-sent event on `events`, beside it. The page answers through the extension's hooks."""
+
+    def __init__(self, ctx: Ctx):
+        self._ctx = ctx
+
+    async def send(self, data: Any) -> int:
+        """Sends `data` (anything JSON can carry) to its open pages; returns how many there are."""
+        return int(await self._ctx._call("page.send", data=data))
+
+
 class _LLM:
     def __init__(self, ctx: Ctx):
         self._ctx = ctx
@@ -255,6 +303,8 @@ class Ctx:
         self.tools = _Tools(self)
         self.llm = _LLM(self)
         self.speakers = _Speakers(self)
+        self.voice = _Voice(self)
+        self.page = _Page(self)
         self._http: httpx.AsyncClient | None = None
 
     async def _call(self, op: str, **params: Any) -> Any:

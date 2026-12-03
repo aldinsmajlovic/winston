@@ -343,8 +343,9 @@ function OptionsWidget({ id, value, disabled, readonly, onChange, schema }: Widg
       </div>
     )
   }
-  // The brain's models are chosen by more than a name: a dialog of rows with what each is and whether it fits.
-  const Picker = meta.options === 'llm_models' ? ModelPicker : Combobox
+  // The brain's and a hosted voice's models are chosen by more than a name: a dialog of rows with what each is,
+  // whether it fits or what it costs.
+  const Picker = meta.options === 'llm_models' || meta.options === 'tts_models' ? ModelPicker : Combobox
   return (
     <div className="flex flex-col gap-2">
       <Picker

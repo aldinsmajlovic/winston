@@ -9,6 +9,9 @@ import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 REPLY = "Good evening. Everything is in order."
+# As OpenRouter counts a reply: tokens, cached among the prompt's, and what it cost in USD.
+USAGE = {"prompt_tokens": 1200, "completion_tokens": 9, "total_tokens": 1209,
+         "prompt_tokens_details": {"cached_tokens": 1000}, "cost": 0.00042}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -27,7 +30,7 @@ class Handler(BaseHTTPRequestHandler):
         req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
         base = {"id": "fake-1", "created": 0, "model": req.get("model", "fake")}
         if not req.get("stream"):
-            self._json({**base, "object": "chat.completion", "choices": [
+            self._json({**base, "object": "chat.completion", "usage": USAGE, "choices": [
                 {"index": 0, "message": {"role": "assistant", "content": REPLY}, "finish_reason": "stop"}]})
             return
         self.send_response(200)
@@ -36,6 +39,9 @@ class Handler(BaseHTTPRequestHandler):
         for delta, finish in (({"role": "assistant", "content": REPLY}, None), ({}, "stop")):
             chunk = {**base, "object": "chat.completion.chunk",
                      "choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
+            self.wfile.write(f"data: {json.dumps(chunk)}\n\n".encode())
+        if (req.get("stream_options") or {}).get("include_usage"):     # the last chunk: no choices, the usage
+            chunk = {**base, "object": "chat.completion.chunk", "choices": [], "usage": USAGE}
             self.wfile.write(f"data: {json.dumps(chunk)}\n\n".encode())
         self.wfile.write(b"data: [DONE]\n\n")
 

@@ -19,7 +19,7 @@ type Fit = { mib: number; tone: Use['tone']; measured: boolean; use: Use }
 const TONE: Record<Use['tone'], string> = { ok: '', warn: 'text-warning', bad: 'text-destructive' }
 const VERDICT: Record<Use['tone'], string> = { ok: 'fits', warn: 'only just fits', bad: 'does not fit' }
 // The Hub's and Ollama's tags in the app's words (an action, not a tool).
-const TAGS: Record<string, string> = { vision: 'Sees images', tools: 'Uses actions', thinking: 'Can think first', MoE: 'Mixture of experts' }
+const TAGS: Record<string, string> = { vision: 'Sees images', tools: 'Uses actions', thinking: 'Can think first', MoE: 'Mixture of experts', clones: 'Clones a clip' }
 /** "$0.80", "$0.001": cents, or two digits for a price below a cent. */
 const usd = (x: number) => `$${x === 0 || x >= 0.01 ? x.toFixed(2) : Number(x.toPrecision(2))}`
 const count = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 })
@@ -162,8 +162,11 @@ function ModelRow({ choice: c, act, fit }: { choice: Choice; act: RowActions; fi
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-3 empty:hidden sm:flex-col sm:items-end sm:gap-1.5 sm:text-right">
-        {fit ? <Memory fit={fit} /> : f.price ? <Price price={f.price} /> : null}
+        {fit ? <Memory fit={fit} /> : f.price ? <Price price={f.price} /> : f.cost ? <span className="text-sm">{f.cost}</span> : null}
         {f.context ? <span className="text-xs text-muted-foreground tabular-nums">{Math.round(f.context / 1024)}K tokens</span> : null}
+        {f.first_sound_ms != null ? (
+          <span className="text-xs text-muted-foreground tabular-nums">{(f.first_sound_ms / 1000).toFixed(2)} s to first sound</span>
+        ) : null}
       </div>
     </div>
   )
@@ -179,9 +182,19 @@ export function ModelPicker(props: ComponentProps<typeof Combobox>) {
     ...(props.choices.some((c) => c.facts?.tags?.includes('vision')) ? [{ label: 'Sees images', keep: (c: Choice) => !!c.facts?.tags?.includes('vision') }] : []),
   ]
   const priced = props.choices.some((c) => c.facts?.price)
+  const timed = props.choices.some((c) => c.facts?.first_sound_ms != null)
+  const voice = props.choices.some((c) => c.facts?.cost || c.facts?.tags?.includes('clones'))
+  if (props.choices.some((c) => c.facts?.tags?.includes('clones'))) {
+    filters.push({ label: 'Clones a clip', keep: (c: Choice) => !!c.facts?.tags?.includes('clones') })
+  }
   return (
     <Combobox {...props} title="Model" filters={filters}
-      description={fits ? `Each bar is the ${bar} bar with that model and ${k}K tokens in mind.` : priced ? 'Prices are per million tokens.' : undefined}
+      description={
+        fits ? `Each bar is the ${bar} bar with that model and ${k}K tokens in mind.`
+          : priced ? 'Prices are per million tokens.'
+            : voice ? `Prices as the provider lists them.${timed ? ' Time to first sound is its median over the last half hour, for models used in it.' : ''}`
+              : undefined
+      }
       row={(c, act) => <ModelRow choice={c} act={act} fit={fit(c.facts)} />} />
   )
 }

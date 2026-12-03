@@ -17,6 +17,7 @@ import re
 import secrets as pysecrets
 import time
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Any
 
 import jsonschema
@@ -141,6 +142,7 @@ class Host:
         self.nudges = None                                              # set by winstond (nudges.Nudges)
         self.on_pending: Callable[[Pending], None] | None = None        # set by winstond: to your phone too
         self.speakers = None                                            # set by winstond: play(ext, url, title), stop(ext)
+        self.pages: dict[str, set[asyncio.Queue]] = {}                  # open copies of each one's page
         self._lock = asyncio.Lock()
         # One refresh at a time: two at once (winstond's own at start and another) let the second see
         # nothing new and start an extension whose description the first had not finished, so it got
@@ -151,6 +153,31 @@ class Host:
 
     def config(self, ext_id: str) -> ExtensionConfig:
         return self.cfg.extensions.get(ext_id) or ExtensionConfig()
+
+    def memory_limit(self, ext_id: str) -> int:
+        """Its Computer memory limit: as set, raised to the least its manifest asks for (one that loads a model)."""
+        src = self.sources.get(ext_id)
+        least = src.manifest.memory_mb if src and src.manifest else None
+        return max(self.config(ext_id).memory_mb, least or 0)
+
+    def page_folder(self, ext_id: str) -> Path | None:
+        """The folder its manifest's `page` names, beside its file (or in its folder), when it has one."""
+        src = self.sources.get(ext_id)
+        if not (src and src.manifest and src.manifest.page and src.manifest.source):
+            return None
+        base = Path(src.manifest.source)
+        folder = ((base if base.is_dir() else base.parent) / src.manifest.page).resolve()
+        return folder if folder.is_dir() else None
+
+    def page_send(self, ext_id: str, data: Any) -> int:
+        """To each open copy of its page; how many there are."""
+        subs = self.pages.get(ext_id, set())
+        for q in list(subs):
+            try:
+                q.put_nowait(data)
+            except asyncio.QueueFull:                   # a page that stopped reading loses this one
+                pass
+        return len(subs)
 
     def enabled(self, ext_id: str) -> bool:
         return ext_id in self.sources and self.config(ext_id).enabled and ext_id not in self.problems
@@ -286,7 +313,7 @@ class Host:
         if src.origin == "mcp" and ec.mcp is not None:
             extra_env = {v: secret_value(v) for v in ec.mcp.env}
         proc = ExtensionProcess(src, api=self.api, token=token, log_path=self.log_path(ext_id),
-                                memory_mb=lambda i=ext_id: self.config(i).memory_mb, on_ready=self._ready,
+                                memory_mb=lambda i=ext_id: self.memory_limit(i), on_ready=self._ready,
                                 extra_env=extra_env, mcp_command=ec.mcp.command if ec.mcp else None,
                                 mcp_url=ec.mcp.url if ec.mcp else None, mcp_token=lambda i=ext_id: self.mcp_token(i))
         self.procs[ext_id] = proc

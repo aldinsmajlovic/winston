@@ -1,7 +1,7 @@
 // The low-poly heads in face.json, from three.js's facecap.glb (a scanned face with the 52 ARKit shapes):
 // eyeballs, teeth and textures dropped; the left half simplified and mirrored onto the matching original
 // vertices, so every kept vertex still carries its own shapes (left and right stay correct).
-// Usage: node head.mjs facecap.glb page/face.json
+// Usage: node head.mjs facecap.glb ../../src/winston/extensions/face_page/face.json
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { weld, prune, compactPrimitive } from '@gltf-transform/functions';

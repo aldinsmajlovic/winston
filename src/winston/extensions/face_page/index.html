@@ -2,95 +2,40 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Winston Face</title>
+<title>Winston's face</title>
 <style>
-/* VOICE everyday, a demo of a presence on a wall tablet
-   IDEA Winston's logo colour as a faceted low-poly mask, a few large planes like a folded paper head
-   PICTURE the head, full screen, talking
-   COLOUR warm paper or deep teal-black ground, the logo's teal as ink
-   TYPE system sans, it is a tool
-   LAYOUT head centred in the whole screen, facet choice top right, the line to say docked at the bottom */
-:root{color-scheme:light dark;--bg:light-dark(#f3f1ec,#0d1416);--line:light-dark(#186175,#84cbdc);--ink:light-dark(#1c2426,#dcecef);--field:light-dark(#fff,#121c1f);--edge:light-dark(#cfd6d4,#2b4148);--btn-ink:light-dark(#fff,#0d1416)}
+/* His face for a wall tablet: the head, full screen, following his state and his voice in a room.
+   Options in the address: ?room=living_room (else whichever room he speaks in), ?facets=fewer|medium|more,
+   ?eyes=plain. */
+:root{color-scheme:light dark;--bg:light-dark(#f3f1ec,#0d1416);--line:light-dark(#186175,#84cbdc);--ink:light-dark(#1c2426,#dcecef)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;overflow:hidden}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
-#status{position:fixed;top:calc(16px + env(safe-area-inset-top,0px));left:max(5vw,16px,env(safe-area-inset-left,0px));font-size:14px;opacity:.7}
-.top{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:max(5vw,16px,env(safe-area-inset-right,0px));display:grid;gap:8px;justify-items:end}
-.facets{display:flex;align-items:center;gap:8px;font-size:14px}
-.seg{display:flex;border:1px solid var(--edge);border-radius:999px;overflow:hidden}
-.seg button{background:transparent;color:var(--ink);border:0;padding:6px 12px;font:inherit;cursor:pointer;min-height:36px}
-.seg button[aria-pressed=true]{background:var(--line);color:var(--btn-ink)}
-.dock{position:fixed;left:0;right:0;bottom:0;padding:12px max(5vw,16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(5vw,16px,env(safe-area-inset-left,0px));display:grid;gap:10px;justify-items:center}
-.row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px 16px}
-.state{display:flex;align-items:center;gap:8px;font-size:14px}
-.lines{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:760px}
-.sounds{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-.lines button,.sounds button{background:transparent;color:var(--line);border:1px solid var(--edge);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer}
-.lines button:hover,.lines button[aria-pressed=true],.sounds button:hover{border-color:var(--line)}
-.note{font-size:13px;opacity:.6;text-align:center}
+#status{position:fixed;top:calc(16px + env(safe-area-inset-top,0px));left:max(5vw,16px,env(safe-area-inset-left,0px));right:16px;font-size:14px;opacity:.7}
+#ink{color:var(--line);display:none}
 </style>
 
-<div id="status">Loading face...</div>
-<div class="top">
-  <div class="facets"><span>Facets</span>
-    <div class="seg" id="seg">
-      <button type="button" data-level="fewer" aria-pressed="false">Fewer</button>
-      <button type="button" data-level="medium" aria-pressed="true">Medium</button>
-      <button type="button" data-level="more" aria-pressed="false">More</button>
-    </div>
-  </div>
-  <div class="facets"><span>Eyes</span>
-    <div class="seg" id="eyes">
-      <button type="button" data-eyes="plain" aria-pressed="false">Plain</button>
-      <button type="button" data-eyes="iris" aria-pressed="true">Iris</button>
-    </div>
-  </div>
-</div>
-<div class="dock">
-  <div class="row">
-  <div class="state"><span>He is</span>
-    <div class="seg" id="state">
-      <button type="button" data-state="idle" aria-pressed="true">Idle</button>
-      <button type="button" data-state="listening" aria-pressed="false">Listening</button>
-      <button type="button" data-state="thinking" aria-pressed="false">Thinking</button>
-    </div>
-  </div>
-  <div class="sounds" id="sounds">
-    <button type="button" data-gesture="laugh">Laugh</button>
-    <button type="button" data-gesture="sigh">Sigh</button>
-    <button type="button" data-gesture="cough">Cough</button>
-    <button type="button" data-gesture="throat">Clear throat</button>
-  </div>
-  </div>
-  <div class="lines" id="lines">
-    <button type="button" data-clip="line-1">Good evening, sir. Shall I put the kettle on?</button>
-    <button type="button" data-clip="line-2">The front door is locked and the lights are off.</button>
-    <button type="button" data-clip="line-3">You have two reminders: the bins, and call your mother.</button>
-    <button type="button" data-clip="line-4">I am afraid the garage door has been open for an hour, sir.</button>
-  </div>
-  <div class="note">Winston's own voice, recorded ahead. Each line's mood is read from its words.</div>
-</div>
+<div id="status">Loading his face...</div>
+<i id="ink"></i>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="three.min.js"></script>
+<script src="GLTFLoader.js"></script>
 <script>
 {
+const ask = new URLSearchParams(location.search);
+// Rooms match as elsewhere in the UI, case and spacing aside, with _ as a space (?room=living_room).
+const roomKey = r => (r ?? '').trim().toLowerCase().replace(/[\s_]+/g, ' ');
+const ROOM = ask.get('room') && roomKey(ask.get('room'));  // the room he is followed in; none: wherever he speaks
+const LEVEL = ['fewer', 'medium', 'more'].includes(ask.get('facets')) ? ask.get('facets') : 'medium';
 const CREASE = 12;  // degrees: neighbouring triangles flatter than this merge into one facet
 const EYE_SIZE = 1.45;  // the eye fills, against the scanned openings, which read small at this scale
 const IRIS = .5;  // the iris's radius, against the eye's height
 const LID = .1;  // with irises, the upper lids rest a touch lowered
 const RAISE = .22;  // the iris sits this much (of the eye's height) above centre: tucked under the upper lid, a little white below
 const irises = [];
-let irisOn = true;
-document.getElementById('eyes').addEventListener('click', e => {
-  const to = e.target.closest('button')?.dataset.eyes;
-  if (!to) return;
-  irisOn = to === 'iris'; theme();
-  for (const b of document.querySelectorAll('#eyes button')) b.setAttribute('aria-pressed', b.dataset.eyes === to);
-});
+let irisOn = ask.get('eyes') !== 'plain';
 const status = document.getElementById('status');
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -104,24 +49,17 @@ let size = null;
 const fit = () => {
   camera.aspect = innerWidth / innerHeight;
   renderer.setSize(innerWidth, innerHeight);
-  if (size) {
-    // The head fills the space between the controls and the dock: the controls at the top count only when
-    // the head reaches under them (a narrow screen).
-    const bar = document.querySelector('.top').getBoundingClientRect(), bottom = document.querySelector('.dock').getBoundingClientRect().top;
+  if (size) {  // the head fills most of the screen, centred
     const tan = Math.tan(camera.fov * Math.PI / 360);
-    const place = top => {
-      const free = Math.max(bottom - top, innerHeight * .3);
-      const z = innerHeight / (2 * tan) * Math.max(size.y / (free * .86), size.x / (innerWidth * .9)), perPx = 2 * z * tan / innerHeight;
-      camera.position.set(0, ((top + bottom) / 2 - innerHeight / 2) * perPx, z);
-      return size.x / 2 / perPx;  // half the head's width on screen
-    };
-    if (bar.left < innerWidth / 2 + place(0) + 8) place(bar.bottom);
+    const z = innerHeight / (2 * tan) * Math.max(size.y / (innerHeight * .86), size.x / (innerWidth * .9));
+    camera.position.set(0, 0, z);
     scene.fog.near = camera.position.z - size.z * 0.1;
     scene.fog.far = camera.position.z + size.z * 0.55;
   }
   camera.updateProjectionMatrix();
 };
 addEventListener('resize', fit);
+
 
 // Hidden lines: a solid pass in the ground colour hides edges behind the face.
 const solid = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
@@ -138,13 +76,14 @@ const irisMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false
 const theme = () => {
   const bg = getComputedStyle(document.body).backgroundColor;
   solid.color.set(bg); scene.fog.color.set(bg); renderer.setClearColor(bg);
-  ink.color.set(getComputedStyle(document.querySelector('.lines button')).color);  // --line, resolved for this theme
+  ink.color.set(getComputedStyle(document.getElementById('ink')).color);  // --line, resolved for this theme
   glow.color.copy(ink.color); glowLine.color.copy(ink.color); irisMat.color.copy(ink.color);
   if (irisOn) eyeGlow.color.set(bg).lerp(ink.color, .25); else eyeGlow.color.copy(ink.color);
 };
 theme();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme);
 new MutationObserver(theme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
 
 // The edges where the surface bends, plus open borders (eyes, mouth, neck). They share the mesh's
 // positions and morph targets, so they move with the mouth.
@@ -209,9 +148,10 @@ function creases(geo, jawIndex) {
   return { lines: share(out), lips, eyes: eyes.map(l => ({ fill: share(fan(l)), centre: centre(l), size: [span(l), height(l)] })) };
 }
 
-// The face follows the voice. wav2arkit_cpu (Apache-2.0, huggingface.co/myned-ai/wav2arkit_cpu, from
-// LAM Audio2Expression) turned each clip into the 52 ARKit face shapes at 30 frames a second, ahead of
-// time; the page plays those curves in step with the audio.
+
+// The face follows the voice. The Face extension bakes his speech, as it is spoken, into the 52 ARKit face
+// shapes at 30 frames a second with wav2arkit_cpu (Apache-2.0, huggingface.co/myned-ai/wav2arkit_cpu, from
+// LAM Audio2Expression), and sends each piece with when it plays; the page plays the curves then.
 const REST = { jawOpen: .05, mouthLowerDown_L: .1, mouthLowerDown_R: .1 };  // the floor: lips just apart, a resting mouth line
 // What he is doing, as Winston reports it per room: an expression and a head pose (down, turn, tilt, in
 // radians), eased in over about half a second. sway: how much the head drifts. Where he looks is the
@@ -228,7 +168,7 @@ const STATES = {
 const BROW = { browInnerUp: .45, browOuterUp_L: .35, browOuterUp_R: .35 }, NOD = .045;
 const both = (n, v) => ({ [n + '_L']: v, [n + '_R']: v });
 // The mood of a reply, held faintly under the mouth while he says it. Read from its words here.
-// ponytail: a word list, enough for a demo; live, the reply could name its own mood.
+// ponytail: a word list; the reply could name its own mood if this reads wrong too often.
 const MOODS = {
   warm: { face: { ...both('mouthSmile', .3), ...both('cheekSquint', .15), ...both('eyeSquint', .12) }, head: [0, 0, .02] },
   concerned: { face: { browInnerUp: .35, ...both('browDown', .12), ...both('mouthFrown', .15) }, head: [.03, 0, -.015] },
@@ -270,47 +210,46 @@ const keys = new Set([...Object.keys(REST), ...Object.keys(BROW),
 // browDownLeft -> browDown_L, as this face names its pairs; jawLeft and mouthLeft are single shapes
 const arkit = n => /^(jaw|mouth)(Left|Right)$/.test(n) ? n : n.replace(/Left$/, '_L').replace(/Right$/, '_R');
 
-const ctx = new AudioContext(), clips = {};
-let source = null, track = null;  // the playing clip's curves, and when its audio started
+// His speech as the extension sends it: pieces of curves, each starting at a time on this page's clock.
+// Server times are Unix seconds; skew is the server's clock less this page's, from the message that came
+// fastest lately (a late message only makes it look smaller).
+let skew = null, skews = [];
+const here = () => (performance.timeOrigin + performance.now()) / 1000;
+const local = at => at - skew - performance.timeOrigin / 1000;  // a server time in performance.now() seconds
+const clockOf = now => {
+  const t = performance.now() / 1000;
+  skews = skews.filter(([at]) => t - at < 60); skews.push([t, now - here()]);
+  skew = Math.max(...skews.map(([, s]) => s));
+};
+let pieces = [], cues = [], feeling = null;  // curves to play, gestures due, the reply's mood
 let state = 'idle', blinkSoon = false, gestureSoon = null;
-document.getElementById('sounds').addEventListener('click', e => { gestureSoon = e.target.closest('button')?.dataset.gesture ?? null; });
 const setState = to => {
   if (to === state) return;
   state = to; blinkSoon = true;  // a blink as his attention shifts
-  for (const b of document.querySelectorAll('#state button')) b.setAttribute('aria-pressed', b.dataset.state === to);
+  if (to === 'idle' || to === 'listening') feeling = null;
 };
-const hush = () => {
-  const src = source; source = track = null; src?.stop();
-  for (const b of document.querySelectorAll('#lines button')) b.setAttribute('aria-pressed', false);
+const events = new EventSource('events');
+events.onopen = () => { status.textContent = ''; };
+events.onerror = () => { status.textContent = 'Not connected to Winston. Trying again...'; };
+events.onmessage = e => {
+  const m = JSON.parse(e.data);
+  clockOf(m.now);
+  if (ROOM && roomKey(m.room) !== ROOM) return;
+  if (m.type === 'state') setState(m.state);
+  else if (m.type === 'cut') { pieces = []; cues = []; }
+  else if (m.type === 'curves') {
+    const start = local(m.at), t = performance.now() / 1000;
+    const shapes = Object.fromEntries(Object.entries(m.shapes).map(([n, v]) => [arkit(n), v]));
+    for (const k in shapes) keys.add(k);
+    // A breath in first, as anyone takes before speaking, when there is time for one.
+    if (!pieces.length && state !== 'speaking' && start - t > .35) cues.push([start - .4, 'inhale']);
+    // ponytail: a sound starts with its sentence; one written mid-sentence would want its place timed
+    for (const s of m.sounds || []) cues.push([start, s]);
+    if (m.text) feeling = moodOf(m.text) ?? feeling;
+    pieces.push({ start, end: start + m.frames / m.fps, fps: m.fps, shapes, emphasis: m.emphasis });
+    pieces = pieces.filter(p => p.end > t - 1);
+  }
 };
-document.getElementById('state').addEventListener('click', e => {
-  const to = e.target.closest('button')?.dataset.state;
-  if (to) { hush(); setState(to); }
-});
-async function say(button) {
-  ctx.resume();  // audio may only start from a click
-  const name = button.dataset.clip;
-  clips[name] ??= Promise.all([
-    fetch(name + '.wav').then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)),
-    fetch(name + '.json').then(r => r.json()).then(c => ({ ...c, shapes: Object.fromEntries(Object.entries(c.shapes).map(([n, v]) => [arkit(n), v])) })),
-  ]);
-  const [buffer, curves] = await clips[name];
-  for (const k in curves.shapes) keys.add(k);
-  hush();
-  // A breath in first, as anyone takes before speaking; the voice starts as it ends.
-  const src = source = new AudioBufferSourceNode(ctx, { buffer }), start = ctx.currentTime + 0.4;
-  gestureSoon = 'inhale';
-  src.connect(ctx.destination);
-  track = { ...curves, start, mood: moodOf(button.textContent) };
-  status.textContent = track.mood ? 'Mood: ' + track.mood : '';
-  button.setAttribute('aria-pressed', true); setState('speaking');
-  src.onended = () => { if (source === src) { hush(); setState('idle'); status.textContent = ''; } };
-  src.start(start);
-}
-document.getElementById('lines').addEventListener('click', e => {
-  const b = e.target.closest('button');
-  if (b) say(b).catch(err => { console.error(err); status.textContent = 'The voice did not load.'; });
-});
 
 const pivot = new THREE.Group(); scene.add(pivot);
 const loader = new THREE.GLTFLoader(), heads = {};
@@ -377,6 +316,7 @@ class Mouth {
 const bytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer;
 const parse = b64 => new Promise((ok, no) => loader.parse(bytes(b64), '', ok, no));
 
+
 async function show(level, levels) {
   if (!heads[level]) {
     const root = (await parse(levels[level])).scene.children[0];
@@ -410,13 +350,11 @@ async function show(level, levels) {
     heads[level] = { root, head, mouth };
   }
   pivot.clear(); pivot.add(heads[level].root); face = heads[level].head; mouth = heads[level].mouth;
-  for (const b of document.querySelectorAll('#seg button')) b.setAttribute('aria-pressed', b.dataset.level === level);
 }
 
 fetch('face.json').then(r => r.json()).then(async levels => {
-  await show('medium', levels);
-  status.textContent = '';
-  document.getElementById('seg').addEventListener('click', e => e.target.dataset.level && show(e.target.dataset.level, levels));
+  await show(LEVEL, levels);
+  if (status.textContent.startsWith('Loading')) status.textContent = '';
 
   const set = (n, v) => {
     const inf = face.morphTargetInfluences, idx = face.morphTargetDictionary;
@@ -463,13 +401,18 @@ fetch('face.json').then(r => r.json()).then(async levels => {
   const clock = new THREE.Clock();
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime, live = still ? 0 : 1;
-    if (gestureSoon) { gesture = GESTURES[gestureSoon]; gestureAt = t; gestureSoon = null; }
-    // The frame being heard now: the audio clock less the speakers' delay, plus the spring's own lag
-    // (2/W for a critically damped spring), so the mouth lands on time.
-    const at = track ? (ctx.currentTime - (ctx.outputLatency || 0) - track.start + 2 / lip.W) * track.fps : -1;
+    // Gestures whose time has come: the sounds in his reply, the breath before it.
+    const clockNow = performance.now() / 1000;
+    for (const c of cues.filter(([at]) => at <= clockNow)) gestureSoon = c[1];
+    cues = cues.filter(([at]) => at > clockNow);
+    // The frame being heard now, plus the spring's own lag (2/W for a critically damped spring), so the
+    // mouth lands on time. The speakers' own delay is the extension's Mouth delay.
+    const heard = clockNow + 2 / lip.W, track = pieces.find(p => p.start <= heard && heard < p.end);
+    const at = track ? (heard - track.start) * track.fps : -1;
     const play = c => { if (!(at >= 0 && c)) return 0; const i = Math.min(Math.floor(at), c.length - 1); return c[i] + ((c[i + 1] ?? c[i]) - c[i]) * Math.min(at - i, 1); };
     const now = STATES[state], brow = play(track?.emphasis?.brow), nod = play(track?.emphasis?.nod);
-    const feel = (state === 'speaking' && MOODS[track?.mood]) || NEUTRAL;
+    const feel = (state === 'speaking' && MOODS[feeling]) || NEUTRAL;
+    if (gestureSoon) { gesture = GESTURES[gestureSoon]; gestureAt = t; gestureSoon = null; }
     const jaw = play(track?.shapes.jawOpen), talk = neck('talk', Math.min(1, jaw * 4), dt);  // how much he is talking, smoothed
     if (state !== seen) {  // a new state: look anew; starting to speak, he often looks away first
       seen = state; aimAt = 0; nodAt = t + 1 + Math.random() * 2; paused = true;  // a pause counts once he has spoken
@@ -550,3 +493,4 @@ fetch('face.json').then(r => r.json()).then(async levels => {
 }).catch(e => { console.error(e); status.textContent = 'The face did not load.'; });
 }
 </script>
+

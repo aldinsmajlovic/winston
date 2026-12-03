@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { $api, type EngineState, type EngineStatus, type Status } from './client'
-import { duration } from '@/lib/format'
+import { $api, type EngineState, type EngineStatus, type Status, type Usage } from './client'
+import { duration, usd } from '@/lib/format'
 import { useHomeAssistantState } from '@/hooks/use-home-assistant'
 
 export const statusKey = $api.queryOptions('get', '/api/status').queryKey
@@ -87,12 +87,25 @@ export function needsAttention(status: Status | undefined): boolean {
   )
 }
 
-/** needsAttention, or Home Assistant set up but not answering. Marks Status in the sidebar and his
- * Settings link. */
+/** needsAttention, Home Assistant set up but not answering, or spending near the budget. Marks Status in the
+ * sidebar and his Settings link. */
 export function useNeedsAttention(): boolean {
   const status = useStatus()
   const ha = useHomeAssistantState()
-  return needsAttention(status.data) || ha.state === 'down'
+  const usage = useUsage()
+  return needsAttention(status.data) || ha.state === 'down' || overBudget(usage.data) !== null
+}
+
+/** This month's use and cost (core/usage.py), read again each minute. */
+export const useUsage = () => $api.useQuery('get', '/api/usage', undefined, { refetchInterval: 60_000 })
+
+// The share of the monthly budget at which Status warns.
+export const BUDGET_WARN = 0.8
+
+/** "Spending is $4.20 this month, 84% of the $5.00 budget.": once the month passes BUDGET_WARN of it, else null. */
+export function overBudget(u?: Usage): string | null {
+  if (!u?.budget || u.month < u.budget * BUDGET_WARN) return null
+  return `Spending is ${u.estimated ? '≈' : ''}${usd(u.month)} this month, ${Math.round((u.month / u.budget) * 100)}% of the ${usd(u.budget)} budget. Nothing stops at the budget: set a hard limit at the provider.`
 }
 
 /** What a restart costs: how long it took last time, else its startup timeout. */

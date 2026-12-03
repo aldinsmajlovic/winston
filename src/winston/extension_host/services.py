@@ -109,8 +109,12 @@ class Services:
             return f"Remembered: {r['stored']}"
         if op == "presence":
             return await self.presence()
+        if op == "page.send":
+            if self.host.page_folder(ext_id) is None:
+                raise Refused("this extension has no page")
+            return self.host.page_send(ext_id, p["data"])
         if op == "llm.ask":
-            return await self._ask(p["prompt"], p.get("schema"), int(p.get("max_tokens") or 500))
+            return await self._ask(p["prompt"], p.get("schema"), int(p.get("max_tokens") or 500), who=ext_id)
         if op == "devices":
             return await self._devices()
         if op == "tools.list":
@@ -359,7 +363,7 @@ class Services:
         median first audio went from 982 ms to 2147 ms unpinned, the first turn 8.4 s (its prompt evicted)."""
         return await server_slot(self.cfg, spoken=False)
 
-    async def _ask(self, prompt: str, schema: dict | None, max_tokens: int) -> Any:
+    async def _ask(self, prompt: str, schema: dict | None, max_tokens: int, who: str = "extension") -> Any:
         """Waits for the brain's server to be up (it loads for seconds after winstond starts it).
         Yields to conversations: waits while one runs, and a call under way when one starts is
         stopped (the server drops it) and asked again once it is over. Measured with the slot alone: a
@@ -371,7 +375,7 @@ class Services:
                     raise Failed("the model is not up yet; try again later" if not self.llm_up() else
                                  "a conversation is running and background calls wait for it; try again later")
                 await asyncio.sleep(0.2)
-            ask = asyncio.create_task(self._ask_once(prompt, schema, max_tokens))
+            ask = asyncio.create_task(self._ask_once(prompt, schema, max_tokens, who))
             while not ask.done() and not self.talking():
                 await asyncio.wait({ask}, timeout=0.05)
             if ask.done():
@@ -380,9 +384,9 @@ class Services:
             await asyncio.gather(ask, return_exceptions=True)
             logger.info("background model call stopped for a conversation; asked again after it")
 
-    async def _ask_once(self, prompt: str, schema: dict | None, max_tokens: int) -> Any:
+    async def _ask_once(self, prompt: str, schema: dict | None, max_tokens: int, who: str = "extension") -> Any:
         from winston.api.options import served_model
-        client = chat_client(self.cfg, timeout=60)
+        client = chat_client(self.cfg, timeout=60, who=who)
         extra: dict[str, Any] = dict(thinking_body(self.cfg, "voice"))
         if (slot := await self.background_slot()) is not None:
             extra["id_slot"] = slot

@@ -33,7 +33,7 @@ from pipecat.runner.types import RunnerArguments
 from pipecat.runner.utils import create_transport
 from pipecat.services.settings import STTSettings
 from pipecat.services.stt_service import SegmentedSTTService
-from pipecat.services.openai.tts import VALID_VOICES, OpenAITTSService
+from pipecat.services.openai.tts import OpenAITTSService
 from pipecat.transports.base_transport import BaseTransport, TransportParams
 from pipecat.turns.user_stop import TurnAnalyzerUserTurnStopStrategy
 from pipecat.utils.time import time_now_iso8601
@@ -42,7 +42,7 @@ from pipecat.workers.runner import WorkerRunner
 
 from winston.config import load, resolve
 from winston.config.schema import WinstonConfig
-from winston.core import lines
+from winston.core import lines, speech
 from winston.core.brain import AFRESH_LINE, HOME_LINES, Brain, Clock, ToolCallLogObserver, api_key
 from winston.channels.clone import MicTap, make_voice_tools
 from winston.core.announce import note, nudge_note, subscribe
@@ -129,29 +129,38 @@ async def prerender(cfg: WinstonConfig = CFG):
                 line = await lines.say(cfg, line, wait=0)
                 takes = _takes.setdefault((c.voice, line), [])
                 while len(takes) < TAKES:
-                    r = await h.post("/audio/speech", json={"input": line, "voice": c.voice, "model": c.model,
-                                                           "response_format": "pcm"})
+                    r = await h.post("/audio/speech", json=await speech.request(h, c.base_url, c.model, c.voice, line))
                     r.raise_for_status()
-                    takes.append(r.content)
+                    takes.append(speech.Pcm(r.headers.get("content-type", ""), c.sample_rate).feed(r.content, last=True))
     except Exception as e:                                                  # noqa: BLE001
         logger.warning(f"lines for thinking not rendered ahead, they are rendered live: {e}")
 
 
 class SpeechTTS(OpenAITTSService):
-    """OpenAI's speech protocol with any voice name. Pipecat only lets OpenAI's own names through,
-    but a local server names its clips by path ("vctk/p226_023", "friends/erik"). Text with nothing
-    to say never gets here (SpokenText)."""
+    """OpenAI's speech protocol with any voice name, through core/speech: a local server's clips by path
+    ("vctk/p226_023", "friends/erik"), a hosted model's voices, its default or a clip it clones, and the audio
+    converted to the pipeline's rate and mono whatever the server sends. Pipecat's own request lets only
+    OpenAI's voice names through and takes the rate on trust. Text with nothing to say never gets here
+    (SpokenText)."""
 
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
+    def __init__(self, *, api_key: str, base_url: str, **kwargs):
+        super().__init__(api_key=api_key, base_url=base_url, **kwargs)
         # Speaks each sentence the reply filter passes on at once (Pipecat 1.11 takes no aggregator argument).
         self._text_aggregator = ReplySentences(aggregation_type=self._text_aggregation_mode)
+        self._base_url = base_url
+        # one connection kept open: a new TLS handshake per sentence to a hosted server costs 0.1 s or more
+        self._http = httpx.AsyncClient(base_url=base_url, timeout=httpx.Timeout(10, read=60),
+                                       headers={"Authorization": f"Bearer {api_key}"})
 
     @property
     def chunk_size(self) -> int:
         # 0.24 s, three 80 ms Breeze frames: Pipecat's 0.5 s held the first sound back about 240 ms.
         # Two frames ran dry under a large prefill. Whole samples, so np.frombuffer('<i2') never splits one.
         return int(self.sample_rate * 0.24) * 2
+
+    async def cleanup(self):
+        await super().cleanup()
+        await self._http.aclose()
 
     async def run_tts(self, text: str, context_id: str):
         key = (self._settings.voice, text.strip())
@@ -162,20 +171,26 @@ class SpeechTTS(OpenAITTSService):
             for j in range(0, len(pcm), self.chunk_size):
                 yield TTSAudioRawFrame(pcm[j:j + self.chunk_size], self.sample_rate, 1, context_id=context_id)
             return
-        if self._settings.voice in VALID_VOICES:
-            async for f in super().run_tts(text, context_id):
-                yield f
+        try:
+            body = await speech.request(self._http, self._base_url, self._settings.model, self._settings.voice, text)
+        except speech.Refused as e:
+            yield ErrorFrame(error=str(e))
             return
-        args = {"input": text, "model": self._settings.model, "voice": self._settings.voice, "response_format": "pcm"}
-        async with self._client.audio.speech.with_streaming_response.create(**args) as r:
+        async with self._http.stream("POST", "/audio/speech", json=body) as r:
             if r.status_code != 200:
-                yield ErrorFrame(error=f"speech server answered {r.status_code}: {await r.text()}")
+                yield ErrorFrame(error=f"speech server answered {r.status_code}: {(await r.aread()).decode(errors='replace')[:300]}")
                 return
             await self.start_tts_usage_metrics(text)
-            async for chunk in r.iter_bytes(self.chunk_size):
-                if chunk:
+            pcm, buf, size = speech.Pcm(r.headers.get("content-type", ""), self.sample_rate), b"", self.chunk_size
+            async for chunk in r.aiter_bytes():
+                buf += pcm.feed(chunk)
+                while len(buf) >= size:
                     await self.stop_ttfb_metrics()
-                    yield TTSAudioRawFrame(chunk, self.sample_rate, 1, context_id=context_id)
+                    yield TTSAudioRawFrame(buf[:size], self.sample_rate, 1, context_id=context_id)
+                    buf = buf[size:]
+            if buf := buf + pcm.feed(b"", last=True):
+                await self.stop_ttfb_metrics()
+                yield TTSAudioRawFrame(buf, self.sample_rate, 1, context_id=context_id)
 
 
 def build_tts(cfg: WinstonConfig = CFG):

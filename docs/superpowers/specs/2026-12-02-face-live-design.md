@@ -1,5 +1,7 @@
 # The face, live
 
+> **Replaced 2026-12-03:** the live face was built as the Face extension instead (see `docs/decisions.md`, 2026-12-03, and `docs/face.md`).
+
 Design draft, 2026-12-02. Plan, signature features, step 7, its second part.
 
 ## Intent

@@ -1,62 +1,79 @@
 # Face
 
-A low-poly wireframe head that speaks with his voice, for a wall tablet. It is a demo page with lines
-recorded ahead; it is not wired to Winston yet ([plan](plan.md), signature features).
+A low-poly wireframe head for a wall tablet. It follows what he is doing in a room (listening,
+thinking, speaking) and moves its mouth with his voice as it plays. It is a built-in extension, Face,
+off until you switch it on ([plan](plan.md), signature features).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/face-dark.png">
-  <img src="images/face-light.png" alt="The face page: a wireframe head listening, with buttons for his state, his sounds and four lines to say" width="720">
+  <img src="images/face-light.png" alt="The face page: a wireframe head, full screen, mid-sentence" width="720">
 </picture>
 
-## Try it
+## Turn it on
 
-```
-python3 -m http.server -d services/face/page 8790
-```
+1. Open Extensions, then Face, and switch on Use Face. The first start downloads the mouth model
+   (about 400 MB); its status says so, then Ready.
+2. Open Face (in the header of its page) opens the face at `/ext/face/`.
+3. On the tablet, open `/ext/face/?room=<room>`, with the room's name as on Rooms
+   (`?room=living_room` and `?room=Living room` are the same).
 
-Open `http://localhost:8790`. The lines play in the Pocket voice `george`; three.js loads from a CDN.
+Without `?room=` it follows whichever room he speaks in. With it, it follows that room alone, so the
+living room's face never mouths a reply the kitchen box is giving.
+
+| In the address | What it does |
+| --- | --- |
+| `room` | The room it follows |
+| `facets` | `fewer`, `medium` (the default) or `more`: a head of 160, 260 or 420 triangles |
+| `eyes` | `plain`: no irises |
+
+Switched off, it downloads nothing, uses no processor, and its page is not served.
+
+## Settings
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Mouth delay | 0 ms | Moves the mouth later (or earlier, below 0) until it matches his voice as you hear it |
 
 ## What moves it
 
 | Part | Driven by |
 | --- | --- |
-| Mouth | The line's audio: wav2arkit_cpu turned it into the 52 ARKit face shapes, 30 a second, baked by `arkit.py` |
-| Brows and nods while he speaks | The line's pitch and loudness, baked with it: pitch 1.5 semitones above the line's usual lifts the brows, loudness peaks dip the head |
-| His state | The Idle, Listening and Thinking buttons, and Speaking while a line plays: an expression, a head pose, where he looks |
-| Mood | Words in the line: warm, concerned, dry, or none, held faintly under the mouth |
-| Sounds | Laugh, Sigh, Cough and Clear throat: timed poses, silent, since Pocket cannot make the sounds |
-| Always | Head drift, breathing, blinks, a breath in before each line, and glances: the eyes jump to a target, the head follows part of the way, the eyes hold it as the head moves |
+| Mouth | His reply's audio as it plays: wav2arkit_cpu turns it into the 52 ARKit face shapes, 30 a second, on the processor |
+| Brows and nods while he speaks | The reply's pitch and loudness: pitch 1.5 semitones above his usual lifts the brows, loudness peaks dip the head |
+| His state | The room's state: an expression, a head pose, where he looks |
+| Mood | Words in the reply: warm, concerned, dry, or none, held faintly under the mouth |
+| Sounds | `[laugh]`, `[sigh]`, `[cough]` and `[clears throat]` in the reply start a matching gesture with their sentence. Only Breeze makes these sounds |
+| Always | Head drift, breathing, blinks, a breath in before he speaks, and glances: the eyes jump to a target, the head follows part of the way |
 
-## Add a line
+## How it works
 
-1. Record it with the Pocket voice server and trim its lead silence to 0.1 s:
-   ```
-   curl -s localhost:8880/v1/audio/speech -H 'content-type: application/json' \
-     -d '{"input": "Dinner is served.", "voice": "george", "response_format": "wav", "stream": false}' -o raw.wav
-   ffmpeg -i raw.wav -af silenceremove=start_periods=1:start_threshold=-40dB,adelay=100 services/face/page/line-5.wav
-   ```
-2. Bake its curves. The model is [wav2arkit_cpu](https://huggingface.co/myned-ai/wav2arkit_cpu)
-   (Apache-2.0, about 400 MB, not in the repository); download its folder first.
-   ```
-   uv run services/face/arkit.py path/to/wav2arkit_cpu services/face/page services/face/page/line-5.wav
-   ```
-3. Add a button with `data-clip="line-5"` to the lines in `index.html`.
+His voice reaches the extension through the `voice` permission ([extensions](extensions.md#permissions)):
+each piece of speech with the time it will play, and the sentence it starts. The extension bakes up to
+0.6 s at a time, with 0.5 s of the speech before it as context, and sends the curves to its open pages
+timed to when the audio plays. His voice never waits for it. The mouth starts a little late at the
+start of a reply, while the first piece is baked.
+
+Measured on this desktop's processor (2026-12-03): about 70 ms to bake a piece, 570 MB of memory with
+the model loaded. Baked in pieces, the jaw matches a bake of the whole line at r 0.94. The model opens
+the jaw about 100 ms before the sound, as a mouth does.
 
 ## The head
 
-`face.json` holds three heads of 160, 260 and 420 triangles (the Facets choice), built by `head.mjs` from
-three.js's `examples/models/gltf/facecap.glb`. It keeps the 52 shapes on every kept point, and the
-points the mouth and lids need.
+`face_page/face.json` holds the three heads, built by `services/face/head.mjs` from three.js's
+`examples/models/gltf/facecap.glb`. It keeps the 52 shapes on every kept point, and the points the
+mouth and lids need.
 
 ```
-cd services/face && npm install && node head.mjs path/to/facecap.glb page/face.json
+cd services/face && npm install && node head.mjs path/to/facecap.glb ../../src/winston/extensions/face_page/face.json
 ```
 
-three.js credits the model to Face Cap by Bannaflak and states no licence for it.
+The head is three.js's credit to Face Cap by Bannaflak; Aldin cleared its use (2026-12-03). The mouth
+model is [wav2arkit_cpu](https://huggingface.co/myned-ai/wav2arkit_cpu) (Apache-2.0, from LAM
+Audio2Expression). three.js r147 (MIT) ships beside the page.
 
-## Settings
+## Tuning the look
 
-Constants near the top of the script in `index.html`:
+Constants near the top of the script in `face_page/index.html`:
 
 | Name | Default | What it does |
 | --- | --- | --- |

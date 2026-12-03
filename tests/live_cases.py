@@ -144,7 +144,8 @@ async def spoken(plays_after: float | None, cut: bool = False):
         await push(InterruptionFrame())
     obs.finished()
     await asyncio.sleep(0.6)
-    return events
+    # His voice itself (speech, cut) is for the voice stream, checked in face_cases.
+    return [(t, e) for t, e in events if e.type not in ("speech", "cut")]
 
 
 box = asyncio.run(spoken(0.1))
