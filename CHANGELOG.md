@@ -3,7 +3,7 @@
 What each release brings, newest first. Winston shows the entries newer than yours on Status before
 you update, and `winston update` prints them after.
 
-## 0.1.32 (unreleased)
+## 0.1.32 (2026-12-03)
 
 - Home Assistant scripts run as things that keep going: a light show starts without holding up his
   answer, he knows what is running and since when, including a script started from Home Assistant's
