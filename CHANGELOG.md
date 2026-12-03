@@ -3,6 +3,24 @@
 What each release brings, newest first. Winston shows the entries newer than yours on Status before
 you update, and `winston update` prints them after.
 
+## 0.1.32 (unreleased)
+
+- Home Assistant scripts run as things that keep going: a light show starts without holding up his
+  answer, he knows what is running and since when, including a script started from Home Assistant's
+  dashboard, and still knows after a restart.
+- "Stop the rainbow", "stop that" or Stop on the Home Assistant page ends a script and puts its lights
+  back as they were. Each script's edit dialog picks what a stop puts back: what it changed, a scene or
+  script of your choice, or nothing.
+- Asked to turn off a light a running show uses, he stops the show first. Asked to start a script that
+  runs only once at a time and already runs, he says since when.
+- A script that fails is said out loud with its reason, and its lights are put back.
+- Scripts and scenes come first on the Home Assistant page and in its picker, and setup says how many
+  scripts Home Assistant has.
+- Saving no longer quietly stops Home Assistant exposing devices your list never had (another install
+  sharing your Home Assistant, say): it asks first, and `winston ha expose` does too.
+- With a brain on your own computer, a conversation that would overflow its context now starts afresh
+  instead of answering nothing.
+
 ## 0.1.31 (2026-12-02)
 
 - On the Voice page, Hear this voice and Play a sample speak with the model picked, not only the
