@@ -3,6 +3,14 @@
 What each release brings, newest first. Winston shows the entries newer than yours on Status before
 you update, and `winston update` prints them after.
 
+## 0.1.34 (unreleased)
+
+- Face works on a fresh install: its mouth model never loaded after a new download, and now does.
+- Switching Face on shows its download on every page, with how many MB and a bar, then says Face is
+  ready with Open. Its page offers Open Face and Show on the wall display.
+- The wall display can show his face in place of the logo: pick Face on the Wall display row in Ways
+  to talk, and tap the face to talk.
+
 ## 0.1.33 (2026-12-03)
 
 - A hosted voice plays right whatever rate it sends: every OpenRouter speech model speaks at its
