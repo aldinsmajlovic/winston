@@ -3,6 +3,22 @@
 What each release brings, newest first. Winston shows the entries newer than yours on Status before
 you update, and `winston update` prints them after.
 
+## 0.1.33 (unreleased)
+
+- A hosted voice plays right whatever rate it sends: every OpenRouter speech model speaks at its
+  proper speed, live, in the lines read ahead and on the Voice page.
+- Hear this voice plays a hosted model you picked before you save it. A model with no voice list
+  offers its own voice, and one that clones lists your clips to speak in. A friend's cloned voice is
+  never sent to a hosted model.
+- The voice's Model list shows each model's price, how soon it starts speaking (OpenRouter's live
+  figure) and whether it clones a clip. Changing the model moves Voice to one of its voices.
+- Status has a Spending card: what the brain and hearing used this month, a row per model with its
+  tokens or minutes heard and what it cost, who asked, and your OpenRouter key's own count and limit.
+  `winston usage` prints the same.
+- A monthly budget on that card warns you on Status past 80%. It stops nothing: set a hard limit at
+  the provider.
+- The Face extension shows a head on its own page that moves its mouth with his voice as you hear it.
+
 ## 0.1.32 (2026-12-03)
 
 - Home Assistant scripts run as things that keep going: a light show starts without holding up his
