@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
+import { useTheme } from 'next-themes'
 import { BellRing } from 'lucide-react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { useConfig } from '@/api/config'
 import { STATE_LABEL, lastChange, micHolder, notReady, presence, useLive, type Item } from '@/api/live'
@@ -35,7 +36,8 @@ const tail = (text: string) => (text.length > TAIL ? `...${text.slice(-TAIL).rep
 /** What he said aloud on his own takes the screen: an announcement, or a message on the speakers. */
 const spokenUp = (item: Item) => item.kind === 'spoke' && (item.via === '' || item.via === 'speakers')
 
-/** Template: wall display. Full screen for a wall tablet: the mark large (it is the talk button), its room,
+/** Template: wall display. Full screen for a wall tablet: the mark large (it is the talk button; ?show= puts
+ * an extension's face in its place), its room,
  * one line for his state, his words while he speaks, what he says on his own taking the screen. */
 export default function DashboardPage() {
   useTitle('Wall display')
@@ -49,6 +51,11 @@ export default function DashboardPage() {
   const [room] = useRoom() // ?room=main room: a wall panel and its room's box share one conversation
   const { status: voice, start, stop } = useVoice(onVoiceError, room)
   useWakeLock()
+  const [params] = useSearchParams()
+  const { resolvedTheme } = useTheme()
+  // ?show=face: an extension's page that draws him stands in for the logo while it runs and is ready
+  const face = status.data?.extensions?.find((e) => e.id === params.get('show') && e.presence && e.page && e.state === 'running' && !e.preparing)
+  const faceSrc = face && `${face.page}?${new URLSearchParams({ ...(room ? { room } : {}), theme: resolvedTheme ?? 'light' })}`
 
   const state = presence(feed, now)
   const seconds = now / 1000
@@ -94,7 +101,12 @@ export default function DashboardPage() {
           onClick={() => void (voice === 'off' ? start() : stop())}
           className="rounded-full outline-none focus-visible:ring-4 focus-visible:ring-ring"
         >
-          <Presence state={state} className="size-[min(32svh,50vw)]" />
+          {faceSrc ? (
+            // Taps go to the button, not the page in the frame
+            <iframe src={faceSrc} title={face.name} className="pointer-events-none block size-[min(46svh,80vw)]" />
+          ) : (
+            <Presence state={state} className="size-[min(32svh,50vw)]" />
+          )}
         </button>
         {announcement ? (
           <span className="flex items-center gap-3 text-[clamp(1.5rem,3.6vmin,2.5rem)] text-muted-foreground">

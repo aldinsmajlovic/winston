@@ -204,7 +204,8 @@ package. The keys are the same in both.
 | `icon` | A lucide icon name, as in the rest of the web UI. For an extension of a maker's service, its logo from [Simple Icons](https://simpleicons.org) as `simple-icons:<slug>` (`simple-icons:spotify`). A name it does not know gives the puzzle piece |
 | `api` | The major version of the SDK it is written for; winstond runs it with that SDK |
 | `permissions` | What it may reach outside its own process ([below](#permissions)) |
-| `page` | A folder beside it that winstond serves as its own page at `/ext/<id>/`, with Open <its name> in the header of its page. What `ctx.page.send` sends reaches each open copy at `/ext/<id>/events` (server-sent events). Served only while it is on |
+| `page` | A folder beside it that winstond serves as its own page at `/ext/<id>/`, with Open <its name> in the header of its page and, once it runs, on its card. What `ctx.page.send` sends reaches each open copy at `/ext/<id>/events` (server-sent events). Served only while it is on |
+| `presence` | `true` when its page draws him: the wall display can show it in place of his logo, tapped to talk ([Face](face.md)) |
 | `memory_mb` | The least memory limit it runs with (50 to 16000 MB), for one that loads a model; a lower limit set on its page is raised to it |
 
 `winston-sdk` is always there. The standard `dependencies` key lists anything else it needs. An

@@ -6,8 +6,9 @@
 <style>
 /* His face for a wall tablet: the head, full screen, following his state and his voice in a room.
    Options in the address: ?room=living_room (else whichever room he speaks in), ?facets=fewer|medium|more,
-   ?eyes=plain. */
-:root{color-scheme:light dark;--bg:light-dark(#f3f1ec,#0d1416);--line:light-dark(#186175,#84cbdc);--ink:light-dark(#1c2426,#dcecef)}
+   ?eyes=plain, ?theme=light|dark (else the system's). Its background is the web UI's, so the wall display
+   shows it in place of his logo with no edge. */
+:root{color-scheme:light dark;--bg:light-dark(#ebeae7,#121210);--line:light-dark(#186175,#84cbdc);--ink:light-dark(#1c2426,#dcecef)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 html,body{height:100%;margin:0}
@@ -25,6 +26,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <script>
 {
 const ask = new URLSearchParams(location.search);
+if (['light', 'dark'].includes(ask.get('theme'))) document.documentElement.dataset.theme = ask.get('theme');
 // Rooms match as elsewhere in the UI, case and spacing aside, with _ as a space (?room=living_room).
 const roomKey = r => (r ?? '').trim().toLowerCase().replace(/[\s_]+/g, ' ');
 const ROOM = ask.get('room') && roomKey(ask.get('room'));  // the room he is followed in; none: wherever he speaks
@@ -229,12 +231,17 @@ const setState = to => {
   if (to === 'idle' || to === 'listening') feeling = null;
 };
 const events = new EventSource('events');
-events.onopen = () => { status.textContent = ''; };
+// On its own (not inside the wall display, which says what to do), a word on how to make him move.
+const alone = window.top === window;
+const hint = () => alone ? `He moves here when he speaks${ROOM ? ` in the ${ROOM}` : ''}. Talk to him on a room box, or tap his face on the wall display.` : '';
+let heard = false;
+events.onopen = () => { status.textContent = heard ? '' : hint(); };
 events.onerror = () => { status.textContent = 'Not connected to Winston. Trying again...'; };
 events.onmessage = e => {
   const m = JSON.parse(e.data);
   clockOf(m.now);
   if (ROOM && roomKey(m.room) !== ROOM) return;
+  if (!heard && m.type === 'state' && m.state !== 'idle') { heard = true; if (status.textContent === hint()) status.textContent = ''; }
   if (m.type === 'state') setState(m.state);
   else if (m.type === 'cut') { pieces = []; cues = []; }
   else if (m.type === 'curves') {
@@ -354,7 +361,7 @@ async function show(level, levels) {
 
 fetch('face.json').then(r => r.json()).then(async levels => {
   await show(LEVEL, levels);
-  if (status.textContent.startsWith('Loading')) status.textContent = '';
+  if (status.textContent.startsWith('Loading')) status.textContent = heard || events.readyState !== 1 ? '' : hint();
 
   const set = (n, v) => {
     const inf = face.morphTargetInfluences, idx = face.morphTargetDictionary;

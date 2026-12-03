@@ -84,8 +84,11 @@ The wall display, at http://localhost:8700/wall, is the same feed full screen fo
 
 1. In Settings, Ways to talk, give the Wall display row on the Talk page card a room: a box's room or a
    Home Assistant area ([rooms](rooms.md)).
-2. Open or Copy link, once per tablet. The link carries the room, as in `/wall?room=main room`.
-3. On the tablet, tap the logo to talk and again to hang up.
+2. With an extension that draws him switched on ([Face](face.md)), pick what it shows in the middle:
+   his logo or the face.
+3. Open or Copy link, once per tablet. The link carries the room and the face, as in
+   `/wall?room=main room&show=face`.
+4. On the tablet, tap the logo (or the face) to talk and again to hang up.
 
 What it shows:
 
@@ -110,7 +113,9 @@ per part, each replacing the last:
   and a bar, then "Installed the brain, starting it", then "The brain is running";
 - an engine starting: "Starting the brain" with how long it takes, then that it runs;
 - any part, engine or channel, that fails ("The speaking voice failed" and why) or stops answering,
-  with Status.
+  with Status;
+- an extension getting ready before it works ("Getting Face ready, 44%", "Downloading the mouth
+  model, 180 of 404 MB" and a bar), then "Face is ready" with Open.
 
 Installing, starting and a failure stay until they change or you close them, each with its close
 button (installing and starting draw their spinner as the notice's icon, as sonner's loading notice has

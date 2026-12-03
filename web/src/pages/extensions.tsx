@@ -25,6 +25,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Progress } from '@/components/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { useConfirm } from '@/hooks/use-confirm'
@@ -342,6 +343,13 @@ function About({ e, page }: Props) {
         {e.status && e.state === 'running' ? <p>{e.status}</p> : null}
         {e.status_note && e.state === 'running' ? <p className="text-muted-foreground">{e.status_note}</p> : null}
         {e.status_warning && e.state === 'running' ? <StatusLine tone="warning">{e.status_warning}</StatusLine> : null}
+        {e.preparing && e.state === 'running' ? (
+          <div className="flex flex-col gap-2">
+            <p className="text-muted-foreground">{e.preparing}</p>
+            {e.progress != null ? <Progress value={e.progress * 100} aria-label={e.preparing} /> : null}
+          </div>
+        ) : null}
+        {e.enabled && e.page && e.state === 'running' && !e.preparing ? <WayIn e={e} /> : null}
         {e.problem ? (
           <StatusLine tone="error">{e.problem}</StatusLine>
         ) : e.state === 'failed' ? (
@@ -363,6 +371,35 @@ function About({ e, page }: Props) {
         ) : null}
       </CardContent>
     </Card>
+  )
+}
+
+/** Where to use one with a page, once it is ready: open it, and for one that draws him, on the wall display. */
+function WayIn({ e }: { e: ExtensionView }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" asChild>
+          <a href={e.page!} target="_blank" rel="noreferrer">
+            Open {e.name}
+          </a>
+        </Button>
+        {e.presence ? (
+          <Button variant="outline" size="sm" asChild>
+            <Link to={`/wall?show=${encodeURIComponent(e.id)}`}>Show on the wall display</Link>
+          </Button>
+        ) : null}
+      </div>
+      {e.presence ? (
+        <p className="text-sm text-muted-foreground">
+          The wall display shows it in place of his logo; tap it to talk. For a tablet, pick a room and {e.name} under Wall display in{' '}
+          <Link to="/ways-to-talk" className="underline underline-offset-4">
+            Ways to talk
+          </Link>
+          .
+        </p>
+      ) : null}
+    </div>
   )
 }
 

@@ -88,6 +88,8 @@ class Manifest(BaseModel):
     permissions: Permissions = Field(default_factory=Permissions)
     page: str | None = Field(None, description="A folder of its own, beside its file, that winstond serves as its "
                                               "page at /ext/<id>/ (ctx.page).")
+    presence: bool = Field(False, description="Its page draws him, so the wall display can show it in place of his "
+                                             "logo (with ?room=, a tap on it talks).")
     memory_mb: int | None = Field(None, ge=50, le=16000, description="The least Computer memory limit it runs "
                                                                      "with, for one that loads a model.")
     dependencies: list[str] = Field(default_factory=list,

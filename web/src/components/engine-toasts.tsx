@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { LoaderCircle } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { toast, type ExternalToast } from 'sonner'
-import type { EngineState, EngineStatus } from '@/api/client'
+import type { EngineState, EngineStatus, ExtensionBrief } from '@/api/client'
 import { engineLabel, restartCost, useStatus } from '@/api/status'
 import { Progress } from '@/components/ui/progress'
 import { capitalize } from '@/lib/format'
@@ -76,6 +76,52 @@ function Busy({ e }: { e: EngineStatus }): ReactNode {
           className="*:data-[slot=progress-indicator]:duration-1000 *:data-[slot=progress-indicator]:ease-linear"
         />
       ) : null}
+    </div>
+  )
+}
+
+/** What an extension gets ready before it works (a model download, its ctx.progress), as a notice with its
+ * bar while it lasts, then "Face is ready" with Open for one with a page. One closed by hand stays closed
+ * until it is ready. A page opening on one already busy shows it. */
+export function ExtensionToasts() {
+  const extensions = useStatus().data?.extensions
+  const busy = useRef<Set<string>>(undefined)
+  const closed = useRef(new Set<string>())
+  useEffect(() => {
+    if (!extensions) return
+    const was = busy.current
+    busy.current = new Set(extensions.filter((e) => e.preparing).map((e) => e.id))
+    for (const e of extensions) {
+      const id = `extension:${e.id}`
+      if (e.preparing) {
+        if (closed.current.has(e.id)) continue
+        toast.message(preparingTitle(e), {
+          id, icon: <LoaderCircle className="size-4 animate-spin" />, description: <Preparing e={e} />, duration: Infinity,
+          closeButton: true, action: undefined, onDismiss: () => void closed.current.add(e.id),
+        })
+      } else if (was?.has(e.id)) {
+        closed.current.delete(e.id)
+        if (e.state !== 'running') toast.dismiss(id)
+        else toast.success(`${e.name} is ready`, {
+          id, icon: undefined, description: undefined, duration: LONG, closeButton: true, onDismiss: undefined,
+          action: e.page ? { label: 'Open', onClick: () => void window.open(e.page!, '_blank') } : undefined,
+        })
+      }
+    }
+    for (const gone of was ?? []) if (!extensions.some((e) => e.id === gone)) toast.dismiss(`extension:${gone}`)
+  }, [extensions])
+  return null
+}
+
+/** "Getting Face ready, 45%". */
+const preparingTitle = (e: ExtensionBrief) =>
+  `Getting ${e.name} ready${e.progress != null ? `, ${Math.floor(e.progress * 100)}%` : ''}`
+
+function Preparing({ e }: { e: ExtensionBrief }): ReactNode {
+  return (
+    <div className="flex flex-col gap-2">
+      <span>{e.preparing}</span>
+      {e.progress != null ? <Progress value={e.progress * 100} aria-label={preparingTitle(e)} /> : null}
     </div>
   )
 }

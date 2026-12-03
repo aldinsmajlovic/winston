@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 
-from winston_sdk.context import ONGOING
+from winston_sdk.context import ONGOING, PROGRESS
 
 from winston.config.schema import WinstonConfig
 from winston.extension_host.sources import state_dir
@@ -35,6 +35,17 @@ def clear(ext_id: str) -> None:
 
 def clear_ongoing(ext_id: str) -> None:
     (state_dir(ext_id) / ONGOING).unlink(missing_ok=True)
+    (state_dir(ext_id) / PROGRESS).unlink(missing_ok=True)
+
+
+def progress(ext_id: str) -> tuple[str, float | None] | None:
+    """What it says it is getting ready (ctx.progress) and how far, 0 to 1 when it knows; None when nothing."""
+    try:
+        d = json.loads((state_dir(ext_id) / PROGRESS).read_text())
+        share = d.get("progress")
+        return str(d["text"]), float(share) if isinstance(share, int | float) else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def busy(ext_id: str) -> bool:

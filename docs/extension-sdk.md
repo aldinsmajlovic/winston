@@ -276,8 +276,8 @@ How entities reach Home Assistant is under [Home Assistant entities](extensions.
 
 ## ctx
 
-`ctx.settings`, `ctx.store`, `ctx.folder`, `ctx.now()`, `ctx.today()`, `ctx.language`, `ctx.log` and `ctx.ongoing()`
-are not awaited. Everything else reaches winstond, Home Assistant or the network, and is awaited.
+`ctx.settings`, `ctx.store`, `ctx.folder`, `ctx.now()`, `ctx.today()`, `ctx.language`, `ctx.log`, `ctx.ongoing()`
+and `ctx.progress()` are not awaited. Everything else reaches winstond, Home Assistant or the network, and is awaited.
 
 ### Its own state and the clock
 
@@ -290,6 +290,7 @@ are not awaited. Everything else reaches winstond, Home Assistant or the network
 | `ctx.folder` | That folder, `data/state/extensions/<id>/`, for SQLite or files |
 | `ctx.log.info(msg)`, `.warning`, `.error` | Its log, shown by Log on its page and by `winston ext logs` |
 | `ctx.ongoing(text)` | What is going on now, below |
+| `ctx.progress(text, done, total)` | What it is getting ready before it works, below |
 
 `ctx.ongoing(text)` tells him what is going on now with every message ("playing Oh Dove by Men I
 Trust"), up to 160 characters, or `None` once it is over. `@ext.context` is for what holds for a
@@ -298,6 +299,14 @@ whole conversation.
 - It goes in front of each thing said to him while it lasts (`[09:30; spotify: playing ...]`), read
   fresh each message, so it costs no prompt cache.
 - It is cleared when the extension's process starts or stops.
+
+`ctx.progress(text, done=None, total=None)` says what it is getting ready before it can work, such as a
+model download: `ctx.progress("Downloading the model, 180 of 404 MB", 180, 404)`.
+
+- Its page shows the words with a bar while `done` of `total` is known, and every page of the web UI
+  shows a notice ("Getting Face ready, 44%").
+- `ctx.progress(None)` once it is ready: the notice then says "Face is ready", with Open for one with a page.
+- Twice a second is plenty. It is cleared when the process starts or stops. `h.progress` in tests reads it.
 - While it is set, a saved change to the extension's code waits to reload until it is over, so it
   does not cut the music. Other extensions reload meanwhile.
 

@@ -27,7 +27,7 @@ from winston_sdk.server import request
 
 from winston.core.common import failure_text, failure_words
 from winston.extension_host import texts
-from winston.extension_host.sources import Source, base_env, command, state_dir
+from winston.extension_host.sources import Source, base_env, command, missing_requirements, state_dir
 
 BACKOFF = (1, 5, 30)
 CRASH_WINDOW, CRASH_LIMIT = 600, 5
@@ -137,6 +137,10 @@ class ExtensionProcess:
         while not self._stop.is_set():
             texts.clear_ongoing(self.id)        # what it said was going on ended with the process that said it
             self.state = "starting" if not self.crashes else "restarting"
+            # uv makes it an environment of its own the first time: a minute or more with nothing else to show
+            if not self.crashes and not self.is_mcp_server and self.src.manifest \
+                    and (missing := missing_requirements(self.src.manifest)):
+                self.detail = f"Getting what it needs to run ({', '.join(missing)}); the first start takes a minute or so"
             error = full = None
             try:
                 await self._run_once()

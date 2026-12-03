@@ -50,13 +50,17 @@ function ChannelState({ name }: { name: string }) {
   return channel && channel.state !== 'healthy' ? <StateIcon state={channel.state} detail={channel.detail} /> : null
 }
 
-/** A wall display's address: set to a room, or to none when the room is empty. */
-const wallPath = (room: string) => `/wall?room=${encodeURIComponent(room)}`
+const LOGO = 'logo' // the Shows picker's value for his logo
+
+/** A wall display's address: set to a room, or to none when the room is empty, and what it shows in the
+ * middle when not his logo (an extension whose page draws him, Face). */
+const wallPath = (room: string, show = '') =>
+  `/wall?room=${encodeURIComponent(room)}${show ? `&show=${encodeURIComponent(show)}` : ''}`
 
 /** Copy a wall display's link. A browser that gives no clipboard (a plain http address on the network)
  * gets the link in the toast instead. */
-async function copyWallLink(room: string) {
-  const link = location.origin + wallPath(room)
+async function copyWallLink(room: string, show = '') {
+  const link = location.origin + wallPath(room, show)
   try {
     await navigator.clipboard.writeText(link)
     toast.success('Link copied')
@@ -69,6 +73,9 @@ async function copyWallLink(room: string) {
 function WallDisplay() {
   const rooms = useRoomChoices()
   const [room, setRoom] = useState('')
+  const faces = (useStatus().data?.extensions ?? []).filter((e) => e.presence && e.page)
+  const [picked, setShow] = useState('')
+  const show = faces.some((e) => e.id === picked) ? picked : ''
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -88,14 +95,31 @@ function WallDisplay() {
             ))}
           </SelectContent>
         </Select>
+        {faces.length ? (
+          <Select value={show || LOGO} onValueChange={(v) => setShow(v === LOGO ? '' : v)}>
+            <SelectTrigger aria-label="Shows" size="sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={LOGO}>His logo</SelectItem>
+              {faces.map((e) => (
+                <SelectItem key={e.id} value={e.id}>
+                  {e.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : null}
         <Button variant="outline" size="sm" asChild>
-          <Link to={wallPath(room)}>Open</Link>
+          <Link to={wallPath(room, show)}>Open</Link>
         </Button>
-        <Button variant="outline" size="sm" onClick={() => void copyWallLink(room)}>
+        <Button variant="outline" size="sm" onClick={() => void copyWallLink(room, show)}>
           Copy link
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">Full screen for a tablet on the wall: tap his logo to talk.</p>
+      <p className="text-sm text-muted-foreground">
+        {`Full screen for a tablet on the wall: tap ${show ? `his ${faces.find((e) => e.id === show)?.name.toLowerCase()}` : 'his logo'} to talk.`}
+      </p>
     </div>
   )
 }

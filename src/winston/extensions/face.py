@@ -7,12 +7,14 @@
 # icon = "scan-face"
 # api = 1
 # page = "face_page"
+# presence = true
 # memory_mb = 800
 # permissions = { voice = true, network = ["huggingface.co"] }
 # ///
 """His face: a low-poly head on a page (face_page/) that follows his state in a room and moves its mouth
 with his voice as it plays. Each piece of his speech is baked on the CPU into the 52 ARKit face shapes
-by wav2arkit_cpu (Apache-2.0, from LAM Audio2Expression, about 400 MB, downloaded on its first start),
+by wav2arkit_cpu (Apache-2.0, from LAM Audio2Expression, about 400 MB, downloaded on its first start with
+its progress shown),
 with the brows and nods from the voice's pitch and loudness, and sent to the page timed to when it plays."""
 from __future__ import annotations
 
@@ -207,11 +209,44 @@ _face: Face | None = None
 _status = "Getting ready"
 
 
-def load_model() -> tuple[object, list[str]]:
-    """wav2arkit_cpu from Hugging Face (its cache, so once), and its shape names."""
+FILES = ("config.json", "wav2arkit_cpu.onnx")     # the model's files are these and the .onnx's .data beside it
+
+
+def download(folder: Path, report) -> None:
+    """The model's files into `folder` as plain files, calling report(done, total) in bytes as they come. Not
+    Hugging Face's cache: it keeps each file under a folder of its own (blobs/a4/...), and onnxruntime refuses
+    weights stored outside the model's folder. Xet opens two bars per file, bytes written (in big batches) and
+    bytes on the wire (steady): the larger counts."""
+    from huggingface_hub import HfApi, hf_hub_download
+    from tqdm.auto import tqdm
+    sizes = {f.rfilename: f.size or 0 for f in HfApi().model_info(MODEL, files_metadata=True).siblings or []
+             if f.rfilename.startswith(FILES)}
+    total, done, seen = sum(sizes.values()), 0, {"file": 0, "wire": 0}
+
+    class Bytes(tqdm):
+        def __init__(self, *a, **k):
+            self.kind = "wire" if str(k.get("desc", "")).endswith("downloading bytes") else "file"
+            super().__init__(*a, **{**k, "disable": True})
+            self.update(k.get("initial") or 0)
+
+        def update(self, n=1):
+            seen[self.kind] += n or 0
+            report(done + max(seen.values()), total)
+
+    for name, size in sizes.items():
+        hf_hub_download(MODEL, name, local_dir=folder, tqdm_class=Bytes)
+        done, seen["file"], seen["wire"] = done + size, 0, 0
+        report(done, total)
+
+
+def load_model(folder: Path, report=lambda done, total: None) -> tuple[object, list[str]]:
+    """wav2arkit_cpu, downloaded into `folder` once, and its shape names. Offline, the copy already there."""
     import onnxruntime as ort
-    from huggingface_hub import snapshot_download
-    folder = Path(snapshot_download(MODEL, allow_patterns=["config.json", "wav2arkit_cpu.onnx*"]))
+    try:
+        download(folder, report)
+    except Exception:
+        if not (folder / "wav2arkit_cpu.onnx.data").is_file():         # offline with a copy: use it
+            raise
     names = json.loads((folder / "config.json").read_text())["blendshape_names"]
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = 2           # a window takes about 50 ms; leave the rest of the CPU to him
@@ -223,8 +258,17 @@ async def follow(ctx):
     """Listens to his voice for as long as the extension runs, and keeps its pages in step."""
     global _face, _status
     if _face is None:
-        _status = "Downloading the mouth model (about 400 MB) the first time"
-        session, names = await ctx.run_sync(load_model)
+        _status = "Getting the mouth model ready"
+        said = [0.0]
+
+        def report(done: float, total: float):
+            if time.monotonic() - said[0] >= 0.5 or done >= total:     # twice a second is enough for a bar
+                said[0] = time.monotonic()
+                ctx.progress(f"Downloading the mouth model, {done / 1e6:.0f} of {total / 1e6:.0f} MB", done, total)
+        try:
+            session, names = await ctx.run_sync(load_model, ctx.folder / "model", report)
+        finally:
+            ctx.progress(None)
         _face = Face(session, names, lambda m: ctx.page.send({**m, "now": round(time.time(), 3)}))
     _face.delay = ctx.settings.delay_ms / 1000
     _status = "Ready"

@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-from winston_sdk.context import Clock
+from winston_sdk.context import PROGRESS, Clock
 from winston_sdk.errors import NotPermitted
 from winston_sdk.fields import account_fields, picked
 from winston_sdk.loader import load
@@ -374,6 +374,14 @@ class Harness:
         """Its line with a `Status`'s warning and note."""
         await self._start()
         return await self.rt.status()
+
+    @property
+    def progress(self) -> dict | None:
+        """What `ctx.progress` says now, as the page and the notices get it: {"text", "progress"}, or None."""
+        try:
+            return json.loads((Path(self._folder) / PROGRESS).read_text())
+        except OSError:
+            return None
 
     async def context(self) -> str | None:
         await self._start()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import json
 import os
 import sys
 import time as _time
@@ -25,6 +26,7 @@ if TYPE_CHECKING:
     from winston_sdk.runtime import Runtime
 
 ONGOING = "ongoing.txt"     # ctx.ongoing's line, in the extension's folder; Winston's channels read it each message
+PROGRESS = "progress.json"  # ctx.progress: what it is getting ready, read by Status and the notices
 
 
 def local_zone() -> ZoneInfo:
@@ -330,6 +332,19 @@ class Ctx:
             path.write_text(" ".join(text.split())[:160])
         else:
             path.unlink(missing_ok=True)
+
+    def progress(self, text: str | None, done: float | None = None, total: float | None = None) -> None:
+        """What it is getting ready before it can work, for its page and a notice on every page ("Downloading the
+        model, 180 of 400 MB"), with how far when known (`done` of `total`, any unit), drawn as a bar. None once
+        it is ready: the notice then says so. Cleared when it starts again."""
+        path = self.folder / PROGRESS
+        if not (text and text.strip()):
+            path.unlink(missing_ok=True)
+            return
+        share = min(max(done / total, 0.0), 1.0) if done is not None and total else None
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"text": " ".join(text.split())[:160], "progress": share}))
+        tmp.replace(path)                       # whole or not at all for the host reading it
 
     def now(self) -> datetime:
         return self._rt.clock.now()

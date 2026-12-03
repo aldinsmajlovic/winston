@@ -182,6 +182,16 @@ async def run(ha_port: int, api_port: int, llm_runner, llm_seen):
 
         seen = (await api.post("/api/extensions/probe/tools/seen", json={})).json()["result"]
         expect("its own key arrives in its settings", seen["key"] == "secret-one", seen)
+
+        await api.post("/api/extensions/probe/tools/prepare", json={"text": "Downloading, 1 of 4 MB", "done": 1, "total": 4})
+        brief = next(e for e in (await api.get("/api/status")).json()["extensions"] if e["id"] == "probe")
+        view = (await states())["probe"]
+        expect("what it gets ready, and how far, reaches the status and its page",
+               (brief["preparing"], brief["progress"], view["preparing"], view["progress"])
+               == ("Downloading, 1 of 4 MB", 0.25, "Downloading, 1 of 4 MB", 0.25), (brief, view.get("preparing")))
+        await api.post("/api/extensions/probe/tools/prepare", json={})
+        brief = next(e for e in (await api.get("/api/status")).json()["extensions"] if e["id"] == "probe")
+        expect("once ready it is gone", brief.get("preparing") is None and brief.get("progress") is None, brief)
         expect("no key is in its environment, its own or another's",
                not {"HA_TOKEN", "PROBE_KEY", "OTHER_KEY"} & set(seen["env"]), seen["env"])
 

@@ -2701,6 +2701,27 @@ export interface components {
              * @default
              */
             detail?: string;
+            /**
+             * Page
+             * @description Where its page opens, when it has one
+             */
+            page?: string | null;
+            /**
+             * Presence
+             * @description Its page draws him: the wall display can show it in place of his logo
+             * @default false
+             */
+            presence?: boolean;
+            /**
+             * Preparing
+             * @description What it says it is getting ready (ctx.progress)
+             */
+            preparing?: string | null;
+            /**
+             * Progress
+             * @description How far that is, 0 to 1, when it says
+             */
+            progress?: number | null;
         };
         /** ExtensionConfig */
         ExtensionConfig: {
@@ -2859,6 +2880,16 @@ export interface components {
              */
             status_note?: string | null;
             /**
+             * Preparing
+             * @description What it says it is getting ready before it works (ctx.progress)
+             */
+            preparing?: string | null;
+            /**
+             * Progress
+             * @description How far that is, 0 to 1, when it says
+             */
+            progress?: number | null;
+            /**
              * Memory Mb
              * @default 0
              */
@@ -2878,6 +2909,12 @@ export interface components {
              * @description Where its page opens (/ext/<id>/), when it has one
              */
             page?: string | null;
+            /**
+             * Presence
+             * @description Its page draws him: the wall display can show it in place of his logo
+             * @default false
+             */
+            presence?: boolean;
             /** Started At */
             started_at?: number | null;
             /** Tools */

@@ -52,7 +52,7 @@ from winston.core.rooms import BoxState, MicHold, Rooms, RoomState, SyncRequest,
 from winston.engines import brain_health, install
 from winston.engines.supervisor import Supervisor
 from winston.extension_host import accounts
-from winston.extension_host.api import LogLines, router as extensions_router
+from winston.extension_host.api import LogLines, preparing, router as extensions_router
 from winston.extension_host.host import Host, Pending
 from winston.extension_host.nudges import Nudges
 from winston.extension_host.scheduler import Scheduler
@@ -147,6 +147,10 @@ class ExtensionBrief(BaseModel):
     name: str
     state: str
     detail: str = ""
+    page: str | None = Field(None, description="Where its page opens, when it has one")
+    presence: bool = Field(False, description="Its page draws him: the wall display can show it in place of his logo")
+    preparing: str | None = Field(None, description="What it says it is getting ready (ctx.progress)")
+    progress: float | None = Field(None, description="How far that is, 0 to 1, when it says")
 
 
 class Status(BaseModel):
@@ -1000,7 +1004,9 @@ def create_app(cfg: WinstonConfig | None = None, autostart: bool = True) -> Fast
                                   config_changed=bool(m.pending or m.stale), refused=m.refused) for m in sup.items.values()],
             gpu=gpu_status(),
             extensions=[ExtensionBrief(id=i, name=extensions.described.get(i, {}).get("manifest", {}).get("name", i),
-                                       state=p.state, detail=p.detail)
+                                       state=p.state, detail=p.detail, **preparing(extensions, i),
+                                       page=f"/ext/{i}/" if extensions.page_folder(i) else None,
+                                       presence=bool(extensions.described.get(i, {}).get("manifest", {}).get("presence")))
                         for i, p in sorted(extensions.procs.items()) if extensions.enabled(i)],
             pending_control=control_sections(started, _dump(app.state.cfg), schema) + sorted(control_secrets),
             talking=feed.talking(),

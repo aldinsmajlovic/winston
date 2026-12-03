@@ -112,3 +112,10 @@ async def scene(ctx, what: str, delay: float | None = None) -> str:
         delay: Seconds to wait first.
     """
     return f"scene {what}"
+
+
+@ext.tool(tier="read", outside=False)
+async def prepare(ctx, text: str = "", done: float = 0, total: float = 0) -> str:
+    """Says what it is getting ready (ctx.progress), or that it is ready with no text."""
+    ctx.progress(text or None, done, total or None)
+    return "said"

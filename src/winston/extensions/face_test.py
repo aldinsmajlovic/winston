@@ -26,9 +26,9 @@ def tone(secs: float, loud: float = 0.3) -> bytes:
     return (np.sin(2 * np.pi * 120 * t) * loud * 32767).astype("<i2").tobytes()
 
 
-async def started(settings: dict | None = None) -> Harness:
+async def started(settings: dict | None = None, load=None) -> Harness:
     h = Harness(HERE, settings=settings or {})
-    h.ext.jobs["follow"].fn.__globals__["load_model"] = lambda: (FakeModel(), NAMES)
+    h.ext.jobs["follow"].fn.__globals__["load_model"] = load or (lambda folder, report: (FakeModel(), NAMES))
     h.ext.jobs["follow"].fn.__globals__["_face"] = None
     await h.configure(settings or {})
     return h
@@ -85,3 +85,25 @@ async def test_sounds_are_found_in_the_order_written():
     face = Harness(HERE).ext.jobs["follow"].fn.__globals__
     assert face["sounds"]("[Clears throat] Well. [laugh]") == ["throat", "laugh"]
     assert face["sounds"]("No sounds here.") == [] and face["sounds"](None) == []
+
+
+async def test_the_first_start_shows_the_download_and_clears_it_once_ready():
+    during = []
+
+    def load(folder, report):
+        report(0, 404e6)
+        during.append(h.progress)
+        report(101e6, 404e6)                # within half a second: not written
+        during.append(h.progress)
+        report(404e6, 404e6)                # the last always is
+        during.append(h.progress)
+        return FakeModel(), NAMES
+    h = await started(load=load)
+    await h.status()        # started, so the job has run
+    for _ in range(200):
+        if during and h.progress is None:
+            break
+        await asyncio.sleep(0.01)
+    assert during == [{"text": "Downloading the mouth model, 0 of 404 MB", "progress": 0.0}] * 2 + [
+        {"text": "Downloading the mouth model, 404 of 404 MB", "progress": 1.0}], during
+    assert h.progress is None and await h.status() == "Ready"

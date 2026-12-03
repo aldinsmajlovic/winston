@@ -11,22 +11,30 @@ off until you switch it on ([plan](plan.md), signature features).
 
 ## Turn it on
 
-1. Open Extensions, then Face, and switch on Use Face. The first start downloads the mouth model
-   (about 400 MB); its status says so, then Ready.
-2. Open Face (in the header of its page) opens the face at `/ext/face/`.
-3. On the tablet, open `/ext/face/?room=<room>`, with the room's name as on Rooms
-   (`?room=living_room` and `?room=Living room` are the same).
+1. Open Extensions, then Face, and switch on Use Face, then Save. The first start downloads the mouth
+   model (about 400 MB) into `data/state/extensions/face/model/`. A notice on every page shows how far
+   ("Downloading the mouth model, 180 of 404 MB" and a bar), then "Face is ready" with Open.
+2. Its page then offers Open Face and Show on the wall display.
+3. For a tablet: in Ways to talk, on the Wall display row, pick the room and Face under the room, then
+   Open or Copy link (`/wall?room=kitchen&show=face`). The wall display shows the face in place of his
+   logo: tap it to talk, and his voice plays from the tablet, as with the logo.
 
-Without `?room=` it follows whichever room he speaks in. With it, it follows that room alone, so the
-living room's face never mouths a reply the kitchen box is giving.
+The wall display shows his logo again while Face is off or still getting ready.
+
+On its own, the face is at `/ext/face/?room=<room>`, with the room's name as on Rooms
+(`?room=living_room` and `?room=Living room` are the same). It only watches: until he speaks there it
+says how to make him (a room box, or the wall display). Without `?room=` it follows whichever room he
+speaks in. With it, it follows that room alone, so the living room's face never mouths a reply the
+kitchen box is giving.
 
 | In the address | What it does |
 | --- | --- |
 | `room` | The room it follows |
 | `facets` | `fewer`, `medium` (the default) or `more`: a head of 160, 260 or 420 triangles |
 | `eyes` | `plain`: no irises |
+| `theme` | `light` or `dark`; else the system's. The wall display passes its own |
 
-Switched off, it downloads nothing, uses no processor, and its page is not served.
+Its background is the web UI's, so on the wall display it has no edge. Switched off, it downloads nothing, uses no processor, and its page is not served.
 
 ## Settings
 

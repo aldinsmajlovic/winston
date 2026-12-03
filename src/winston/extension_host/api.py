@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from winston.core import lockdown
 from winston.core.live import Feed
+from winston.extension_host import texts
 from winston.extension_host.host import Host, brain_name, tool_title
 from winston.extension_host.services import BadCall, Failed, Refused, Services
 
@@ -145,10 +146,13 @@ class ExtensionView(BaseModel):
     status: str | None = None
     status_warning: str | None = Field(None, description="Something wrong it reports, shown as a warning")
     status_note: str | None = Field(None, description="A quieter line under its status")
+    preparing: str | None = Field(None, description="What it says it is getting ready before it works (ctx.progress)")
+    progress: float | None = Field(None, description="How far that is, 0 to 1, when it says")
     memory_mb: float = 0
     peak_mb: float = 0
     memory_limit_mb: int = 500
     page: str | None = Field(None, description="Where its page opens (/ext/<id>/), when it has one")
+    presence: bool = Field(False, description="Its page draws him: the wall display can show it in place of his logo")
     started_at: float | None = None
     tools: list[ToolView] = Field(default_factory=list)
     kinds: list[KindView] = Field(default_factory=list)
@@ -159,6 +163,13 @@ class ExtensionView(BaseModel):
     errors: list[ErrorView] = Field(default_factory=list)
     exits: list[ExitView] = Field(default_factory=list, description="Why it stopped lately, newest last")
 
+
+
+def preparing(host: Host, ext_id: str) -> dict:
+    """What a running extension says it is getting ready (ctx.progress), as `preparing` and `progress`."""
+    proc = host.procs.get(ext_id)
+    said = texts.progress(ext_id) if proc and proc.state == "running" else None
+    return {"preparing": said[0], "progress": said[1]} if said else {}
 
 class BrainTool(BaseModel):
     name: str
@@ -315,7 +326,8 @@ def view(host: Host, ext_id: str, status: dict[str, str | None] | None = None) -
         status=(status or {}).get("text"), status_warning=(status or {}).get("warning"),
         status_note=(status or {}).get("note"), memory_mb=round(proc.rss_mb, 1) if proc else 0,
         peak_mb=round(proc.peak_mb, 1) if proc else 0, memory_limit_mb=host.memory_limit(ext_id),
-        page=f"/ext/{ext_id}/" if host.page_folder(ext_id) else None,
+        page=f"/ext/{ext_id}/" if host.page_folder(ext_id) else None, presence=bool(m.get("presence")),
+        **preparing(host, ext_id),
         started_at=proc.started_at if proc and proc.state == "running" else None,
         tools=tools, kinds=kinds, nudges=[NudgeView(**n) for n in nudges.listing(ext_id)] if nudges else [],
         entities=entities, jobs=jobs, prompt_chars=host.prompt_cost(ext_id),
