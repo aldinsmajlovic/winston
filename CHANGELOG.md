@@ -3,7 +3,7 @@
 What each release brings, newest first. Winston shows the entries newer than yours on Status before
 you update, and `winston update` prints them after.
 
-## 0.1.33 (unreleased)
+## 0.1.33 (2026-12-03)
 
 - A hosted voice plays right whatever rate it sends: every OpenRouter speech model speaks at its
   proper speed, live, in the lines read ahead and on the Voice page.
