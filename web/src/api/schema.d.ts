@@ -4605,7 +4605,7 @@ export interface components {
             phrases?: string[];
             /**
              * Tool
-             * @description The tool it runs: an extension tool as "extension.tool" ("spotify.party"), a Home Assistant script as "script.name", or one of his own tools by its name ("start_over"). The tool must be available to the brain.
+             * @description The tool it runs: an extension tool as "extension.tool" ("news.get_news"), a Home Assistant script as "script.name", or one of his own tools by its name ("start_over"). The tool must be available to the brain.
              */
             tool: string;
             /**

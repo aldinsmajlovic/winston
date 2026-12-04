@@ -49,7 +49,7 @@ set up a Voice PE plugged in over USB. To read the script first, or to install f
 - **Speaks up.** Announcements from Home Assistant, a word before what is on your calendar, and
   reminders reach the room you are in or your phone; in quiet hours only what you asked for.
 - **Extensible.** Add a tool in one Python file or connect any MCP server. Your calendar, news,
-  reminders, things to do later ("clean the kitchen when I leave"), Hevy and Spotify come built in,
+  reminders, things to do later ("clean the kitchen when I leave") and Hevy come built in,
   and a small server on each of your Linux computers lets him open apps, files and pages there and
   tell you how it is doing.
 - **Borrows a voice.** A friend agrees out loud and talks for fifteen seconds; Winston can then speak
@@ -62,9 +62,9 @@ set up a Voice PE plugged in over USB. To read the script first, or to install f
 Nabu Casa's [Voice Preview Edition](https://www.home-assistant.io/voice-pe/) is a small speaker
 with two microphones, hardware echo cancelling, a mute switch and a jack for a better speaker.
 Winston connects to it directly in place of Assist: keep the box, and it gets his brain, voice and
-memory. Tested on a real one: the wake word, your request and his spoken reply, the lights, his
-announcements and Spotify through its speaker. Winston's own firmware for it adds an "Okay Winston"
-wake word and holding the button to talk through pauses.
+memory. Tested on a real one: the wake word, your request and his spoken reply, the lights and his
+announcements. Winston's own firmware for it adds an "Okay Winston" wake word and holding the button
+to talk through pauses.
 
 Setup, with or without Home Assistant adopting the box: [Voice PE](docs/voice-pe.md).
 

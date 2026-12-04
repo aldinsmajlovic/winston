@@ -215,8 +215,8 @@ function namedAt(value: unknown, name: string, path: Path = []): Path | undefine
   return undefined
 }
 
-/** An edit under an extension as its pages show it: an action or a message by its title, "Play music
- * (Spotify)"; the extension itself, "Spotify (removed)"; else "Spotify: Speaker name". */
+/** An edit under an extension as its pages show it: an action or a message by its title, "Read the news
+ * (News)"; the extension itself, "News (removed)"; else "News: Topics". */
 function extensionLabel(names: Names, path: Path, removed: boolean): string {
   const id = String(path[1])
   const view = names.extensions.find((e) => e.id === id)

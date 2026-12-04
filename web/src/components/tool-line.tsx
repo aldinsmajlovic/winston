@@ -63,7 +63,7 @@ function ExtensionLogo({ slug }: { slug: string }) {
   return logo ? <Logo path={logo.path} /> : <DynamicIcon name="puzzle" className="size-4 shrink-0" />
 }
 
-/** An extension's own icon: a lucide name, a maker's logo (`simple-icons:spotify`), or the puzzle piece. */
+/** An extension's own icon: a lucide name, a maker's logo (`simple-icons:hevy`), or the puzzle piece. */
 export function ExtensionIcon({ name }: { name?: string | null }) {
   if (isLogo(name)) return <ExtensionLogo slug={name.slice(LOGO.length)} />
   return <DynamicIcon name={isIcon(name) ? name : 'puzzle'} className="size-4 shrink-0" />

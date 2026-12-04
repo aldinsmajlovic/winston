@@ -351,14 +351,14 @@ The wall display (`/wall?room=`) is set up from Ways to talk, on the Talk page c
 
   Talk, with his mark, is above them, drawn like any page, the way back to him; the theme menu and the version sit in its footer. On a phone
   it is a sheet that closes when you pick a page.
-- **A page's header**, in order: on a sub-page the parent as a breadcrumb ("Extensions / Spotify",
+- **A page's header**, in order: on a sub-page the parent as a breadcrumb ("Extensions / News",
   `back`), the title, page commands as outline text buttons (`commands`), what waits for a restart,
   how many changes are unsaved (in a wide header), Discard and Save. In a narrow header two or more commands fold into one More menu and the breadcrumb
   gives way. Below `sm`, Discard and Save are a bar along the bottom ("2 unsaved changes") while there
   is something to save.
 - **No view modes**: a field is drawn or it is `hidden`.
 - **Makers' logos** (Simple Icons) mark engines, services and extensions of a maker's service (Claude,
-  Hevy, Spotify, Gemini for web search, MCP for an MCP server), drawn in the text colour like any icon.
+  Hevy, Gemini for web search, MCP for an MCP server), drawn in the text colour like any icon.
   Home Assistant entities get a lucide icon for their domain.
 
 ### Fields

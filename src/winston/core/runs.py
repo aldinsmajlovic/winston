@@ -56,7 +56,7 @@ class Run(BaseModel):
     id: str
     script: str                                     # its entity id
     name: str                                       # Home Assistant's name for it
-    by: str                                         # who started it: a channel, "extension:spotify", "Home Assistant"
+    by: str                                         # who started it: a channel, "extension:<id>", "Home Assistant"
     started: float
     holds: list[str] = []                           # entities it touches, to put back
     saved: dict[str, dict] = {}                     # entity -> {"state": ..., attributes...} before it started

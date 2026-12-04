@@ -198,7 +198,7 @@ box listens on, so "thanks, I know" or "remind me after work" needs no wake word
 ### Music
 
 Extensions play streams on the box's media player, the one replies do not use
-([`ctx.speakers`](extension-sdk.md#speakers); [Spotify](spotify.md) is the built-in one).
+([`ctx.speakers`](extension-sdk.md#speakers)). None of the built-in ones does.
 
 - **The stream**: the satellite channel turns it into 48 kHz 16-bit stereo FLAC with ffmpeg, the box's
   own output rate, and the box fetches it on TCP 8702 like a reply.
@@ -208,8 +208,7 @@ Extensions play streams on the box's media player, the one replies do not use
 - **A restart of the satellite channel** cuts the stream. winstond keeps what is playing and hands it
   back when the channel returns, so the music picks up again and the next song still reaches the box.
 - **One volume**, what the dial sets, for his voice and everything the box plays. The channel reports
-  each change, the dial's too, and sets it when an extension asks (`ctx.speakers.volume`). Spotify turns
-  the box up a step when asked for louder with its own level at full.
+  each change, the dial's too, and sets it when an extension asks (`ctx.speakers.volume`).
 
 ## Ending a conversation, and the button
 

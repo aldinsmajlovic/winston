@@ -49,7 +49,7 @@ links to it.
 | `docs/extension-sdk.md` | The SDK reference |
 | `docs/speaking-up.md` | Nudges: how extensions speak up, the rules, the Speaking up page |
 | `docs/built-in-extensions.md` | The extensions that come with Winston |
-| `docs/spotify.md`, `docs/vulnerabilities.md` | Their one extension |
+| `docs/vulnerabilities.md` | Its one extension |
 | `docs/direction.md` | Where Winston is going and why, from research across the alternatives (dated) |
 | `docs/known-issues.md` | What does not work yet for a user, what to do instead, and a link to where it stands |
 | `docs/plan.md` | Milestones, their status, and what was measured when |

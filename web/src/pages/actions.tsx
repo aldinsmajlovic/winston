@@ -96,7 +96,7 @@ export default function ActionsPage() {
   if (s.loading || !list.data) return <PageSkeleton title="Actions" />
   const { page } = s
   const q = search.trim().toLowerCase()
-  // A search matches an action's words or its source's name, so "spotify" shows all of Spotify's.
+  // A search matches an action's words or its source's name, so "news" shows all of News's.
   const keep = (item: ActionItem, on: boolean, source: string) =>
     passes[filter](item, on) && (!q || [item.title, item.summary, item.name, source].some((w) => w.toLowerCase().includes(q)))
   // Searching or filtering opens every group, so what matches shows.

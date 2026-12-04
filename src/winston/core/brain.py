@@ -84,7 +84,7 @@ class Clock(FrameProcessor):
     cannot carry the clock: changing it every turn throws away the server's prompt cache. The stamp
     stays in the history, so the cached prefix does not change either. In a room the stamp names it
     ("[06:22, room: Main Room]"), so "the lights" means that room's (core/rooms.py). What extensions say is
-    going on now follows ("[06:22; spotify: playing Oh Dove by Men I Trust]"): in a new conversation "who is
+    going on now follows ("[06:22; music: playing Oh Dove by Men I Trust]"): in a new conversation "who is
     this?" got "It's me, sir. Winston." 2 of 2 times, as nothing told him music was playing. So do the Home
     Assistant scripts running now ("; running: Hallway rainbow (Hallway taklampa) since 21:02", core/runs.py),
     so "is the rainbow on?" and "stop that" have their answer, and the tools and prompt stay the same."""

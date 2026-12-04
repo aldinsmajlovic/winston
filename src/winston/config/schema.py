@@ -908,7 +908,7 @@ class Shortcut(Model):
                                            "fillers around it aside (\"Okay Winston, party time\"), runs the "
                                            "tool straight away without the model, the same every time.")
     tool: str = Field(title="Tool",
-                      description="The tool it runs: an extension tool as \"extension.tool\" (\"spotify.party\"), a "
+                      description="The tool it runs: an extension tool as \"extension.tool\" (\"news.get_news\"), a "
                                   "Home Assistant script as \"script.name\", or one of his own tools by its name "
                                   "(\"start_over\"). The tool must be available to the brain.")
     args: dict[str, Any] = Field(default_factory=dict, title="Arguments",

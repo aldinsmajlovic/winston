@@ -1,6 +1,6 @@
 # Built-in extensions
 
-Ten extensions come with Winston, in `src/winston/extensions/`. Each is written against the public
+Nine extensions come with Winston, in `src/winston/extensions/`. Each is written against the public
 SDK alone ([extensions](extensions.md)), so nothing in the core knows them by name. They are off until
 you switch them on, each on its own page under Extensions, or with `winston ext enable ID`.
 
@@ -19,7 +19,6 @@ you switch them on, each on its own page under Extensions, or with `winston ext 
 | [**News**](#news) (`news`) | "Breaking news", "Crisis alerts", "Links you asked for", "Daily digest" | Read the news | Reads his memory; uses his brain for work in the background; uses any website (the feeds you pick) |
 | [**Reminders**](#reminders) (`reminders`) | "Reminders", when you asked | Add a reminder, List reminders, Cancel a reminder | Nothing outside itself |
 | [**Sensors**](#sensors) (`sensors`) | Nothing | Read sensors | Reads Home Assistant: the sensors you pick |
-| [**Spotify**](spotify.md) (`spotify`) | "Music moved to another device": when Spotify takes the music the speakers were playing | Play and control music, rate it, set a sleep timer, start a party, read your library ([all 14](spotify.md#what-he-can-do)) | Controls devices in Home Assistant: your library and party light scripts; plays on your speakers; knows whether you are home (to pause when you leave); uses the internet: Spotify, ListenBrainz, MusicBrainz (its genre list, once) and GitHub (once, for the receiver) |
 | [**Web search**](#web-search) (`web`) | Nothing | Search the web | Uses the internet: Gemini (generativelanguage.googleapis.com) |
 
 Each action has a name on its page and a name for the brain, made of its extension's id and its own
@@ -171,7 +170,7 @@ kept in a SQLite file in its folder.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/extensions-news-dark.png">
-  <img src="images/extensions-news-light.png" alt="The News page: its switch, what it can reach and its status line, then the top of its settings: topics, topics from what he knows, your music library, a county for crisis alerts and breaking stories a day" width="720">
+  <img src="images/extensions-news-light.png" alt="The News page: its switch, what it can reach and its status line, then the top of its settings: topics, topics from what he knows, a county for crisis alerts and breaking stories a day" width="720">
 </picture>
 
 ### Feeds
@@ -196,17 +195,15 @@ a topic. A feed that is not answering shows as a warning on its page.
 | --- | --- | --- | --- |
 | Topics | `topics` | None | What you care about. Stories about them come first, and count when deciding what is breaking |
 | Topics from what he knows | `learn_topics` | On | Once a day, up to eight more topics |
-| Your music library | `music_from` | None | Spotify, or another extension with a music library, for topics from the artists you play |
 | County in Sweden for crisis alerts | `county` | None | Crisis news and public warnings there, from Krisinformation.se |
 | Breaking stories a day | `breaking_per_day` | 2 | The most breaking stories said in a day |
 | Stories in the morning digest | `digest_size` | 5 | How many stories the digest gives |
 
 - **A story is about a topic** when its words say so or a feed that carries it is about it. With
   "Sweden", every story from a Swedish outlet counts, in Swedish too.
-- **Learned topics** are named by the background model from what he remembers about you, his diary of
-  the last week and, with **Your music library** picked, the artists you play. They show under its
-  status line and count like yours in ranking and in what is breaking. Only the topics you type are
-  sure of a place in the digest.
+- **Learned topics** are named by the background model from what he remembers about you and his diary of
+  the last week. They show under its status line and count like yours in ranking and in what is
+  breaking. Only the topics you type are sure of a place in the digest.
 
 ### What he says
 
@@ -258,15 +255,6 @@ Picking them lets Sensors read them, exposed to the brain or not.
 
 **Read sensors** (`sensors_get_readings`) gives "Phone: 91% (discharging), last changed 45 minutes
 ago" for each, and he says how old a reading is past about 30 minutes.
-
-## Spotify
-
-Spotify on the speakers, through a Spotify Connect receiver of its own, so a speaker named Winston
-shows up in the Spotify app. By voice: "play Daft Punk", "play my running playlist", "something
-chill", "pause", "louder", "who is this?". It needs Spotify Premium.
-
-Setting it up, what plays when you name something, mixes, controls, ratings, the sleep timer and
-parties are on [its own page](spotify.md).
 
 ## Web search
 

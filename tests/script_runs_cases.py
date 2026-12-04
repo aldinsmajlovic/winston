@@ -235,14 +235,14 @@ async def main():
         expect("a room said by name holds that room's lamps", room and "light.kok" in room.holds, room)
         await keeper.stop("room show", "test")
 
-        # --- an extension starting and stopping a script (the Spotify party's lights) makes a run
+        # --- an extension starting and stopping a script (a party's lights) makes a run
         svc = Services(SimpleNamespace(cfg=cfg))
         ha.states["light.taklampa"]["attributes"]["color_temp_kelvin"] = 2700
         before = lamp(ha)
-        await svc._script_run("spotify", "turn_on", ["script.hall_show"], {})
+        await svc._script_run("music", "turn_on", ["script.hall_show"], {})
         r = _sync_live(keeper, "script.hall_show")
-        expect("an extension's script.turn_on is a run, by it", r and r.by == "extension:spotify", r)
-        await svc._script_run("spotify", "turn_off", ["script.hall_show"], {})
+        expect("an extension's script.turn_on is a run, by it", r and r.by == "extension:music", r)
+        await svc._script_run("music", "turn_off", ["script.hall_show"], {})
         expect("and its turn_off puts the room back", lamp(ha) == before and not keeper.live(), lamp(ha))
 
         # --- a lockdown approval and an extension calling his tool go the same way

@@ -275,7 +275,7 @@ for the sidebar's dots and the Save confirm. `*` in a section matches any one ke
 | Speaking up | `speak_up`, `announce`, `extensions.*.kinds` |
 
 A path belongs to the page whose matching section is longest, so `engines.llm.args` is Brain's, not
-Status's, and `extensions.spotify.tools.play.tier` is Actions'; ties keep every tied page. `views` are
+Status's, and `extensions.news.tools.get_news.tier` is Actions'; ties keep every tied page. `views` are
 another page's editor shown filtered (an extension's actions and messages on its own page): their dot
 lights too, and the confirm names the owner. One config object is never split across two pages.
 

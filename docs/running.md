@@ -182,7 +182,6 @@ measured on real requests, and the variable each key is stored under. To change 
 | `logging.tool_calls` | `logs/tool_calls.jsonl` | Every action with its arguments and result, in the data folder |
 | `logging.latency` | `logs/latency.jsonl` | Each spoken request's timings; empty turns it off |
 | `control.port` | 8700 | The port of these pages and the API; when it is taken the pages cannot load to fix it |
-| `extensions.spotify.settings.api_port`, `stream_port` | 3678, 3679 | The Spotify receiver's API and the audio the speakers fetch, both on 127.0.0.1 |
 
 Pasting a key on its page writes the variable's name for you; set one by hand to share a key or to
 keep an older name:
@@ -196,7 +195,6 @@ keep an older name:
 | Home Assistant access token | `providers.home_assistant.token_env` | `HA_TOKEN` |
 | An MCP server's token | `extensions.<id>.mcp.token_env` | `<ID>_MCP_TOKEN` |
 | Web search, Ask Claude, Hevy | `extensions.web.settings.api_key`, `extensions.claude.settings.key`, `extensions.hevy.settings.api_key` | `GEMINI_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `HEVY_API_KEY` |
-| Spotify's keys | `extensions.spotify.settings.client_id`, `client_secret`, `listenbrainz_token` | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `LISTENBRAINZ_TOKEN` |
 
 Not listed: `version`, which Winston sets; `llm.provider`, `stt.provider`, `tts.provider` and
 `vad.provider`, which have one value or follow Runs on; and `stt.hint_words_removed`, which Names he

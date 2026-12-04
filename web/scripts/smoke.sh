@@ -95,12 +95,9 @@ for c in ("voice", "discord", "satellite", "assist", "ha_integration"):   # a sa
     cfg.setdefault("channels", {}).setdefault(c, {})["enabled"] = False
 cfg.setdefault("announce", {})["enabled"] = False
 # Nothing in the copy reaches what the running instance serves on this machine: its brain, voice server,
-# voice channel, room box channel, MCP servers or Spotify receiver. A test that needs one mocks it.
+# voice channel, room box channel or MCP servers. A test that needs one mocks it.
 for key in ("llm", "tts", "stt", "channels", "extensions"):
     isolate(cfg.get(key))
-spotify = (cfg.get("extensions") or {}).get("spotify")
-if isinstance(spotify, dict):       # its receiver's ports, left at their defaults: the running receiver's
-    spotify["settings"] = {**(spotify.get("settings") or {}), "api_port": free(), "stream_port": free()}
 ha = cfg.setdefault("providers", {}).setdefault("home_assistant", {})
 ha["url"] = fake_ha or "http://127.0.0.1:9"
 if fake_ha:

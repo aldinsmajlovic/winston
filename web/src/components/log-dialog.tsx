@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 
 type Props = { title: string; open: boolean; onOpenChange: (open: boolean) => void; lines?: string[]; loading?: boolean }
 
-/** The last lines of a log ("Log of Spotify"); the page fetches them while it is open. */
+/** The last lines of a log ("Log of News"); the page fetches them while it is open. */
 export function LogDialog({ title, open, onOpenChange, lines, loading }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

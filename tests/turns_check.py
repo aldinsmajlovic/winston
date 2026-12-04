@@ -4,7 +4,7 @@ another model, another prompt) is measured on your own mistakes before it is kep
 
     uv run winston check turns                       # the current setup
     uv run winston check turns --with candidate.yaml  # the config with candidate.yaml laid over it
-    uv run winston check turns --phrases tests/music_phrases.yaml --runs 5   # typed requests, five runs each
+    uv run winston check turns --phrases tests/prompt_phrases.yaml --runs 5   # typed requests, five runs each
 
 Each marked turn's audio goes through the setup's speech to text, then its words through a fresh
 conversation with the brain of the channel it came from, in its room. Every tool that acts is
@@ -24,7 +24,7 @@ one mistake: each `say` (after its `before` lines, in the same conversation) sco
 brain calls for it, by `expect` and `forbid`. One run is at temperature 0; with --runs above one, at
 the live temperature, so a request that goes wrong one time in three shows as a rate. The stubs answer
 "done", so judge a phrase by its calls and their arguments (kept in the results), not by the reply.
-Generic phrasings live in tests/ (music_phrases.yaml); your own, which are personal, in data/. A case's `at`
+Generic phrasings live in tests/ (prompt_phrases.yaml); your own, which are personal, in data/. A case's `at`
 ("23:30") stamps its messages with that time, for a request that belongs to an hour.
 
 Every run waits while a conversation runs on any channel (winstond's talking), and keeps to the
@@ -121,8 +121,8 @@ def wer(heard: str, ref: str) -> float:
 
 def matches(expect: str, called: list) -> bool:
     """Whether any alternative ("a|b") was called. `called` holds names, or calls ({name, args}), where
-    "tool(arg)" also needs that argument given: spotify_play(genre) is a genre, spotify_play(what) a name; a
-    flag passed as false is not given (spotify_play(fresh))."""
+    "tool(arg)" also needs that argument given: HassLightSet(color) is a colour, HassLightSet(brightness) a
+    brightness; a flag passed as false is not given."""
     for alt in expect.split("|"):
         name, _, arg = alt.partition("(")
         for c in called:

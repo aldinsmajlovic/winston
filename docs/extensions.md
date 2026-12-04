@@ -201,7 +201,7 @@ package. The keys are the same in both.
 | --- | --- |
 | `id` | Lowercase letters, digits and underscores; unique; the prefix of its tools and entities |
 | `name`, `description` | For its tile and page |
-| `icon` | A lucide icon name, as in the rest of the web UI. For an extension of a maker's service, its logo from [Simple Icons](https://simpleicons.org) as `simple-icons:<slug>` (`simple-icons:spotify`). A name it does not know gives the puzzle piece |
+| `icon` | A lucide icon name, as in the rest of the web UI. For an extension of a maker's service, its logo from [Simple Icons](https://simpleicons.org) as `simple-icons:<slug>` (`simple-icons:hevy`). A name it does not know gives the puzzle piece |
 | `api` | The major version of the SDK it is written for; winstond runs it with that SDK |
 | `permissions` | What it may reach outside its own process ([below](#permissions)) |
 | `page` | A folder beside it that winstond serves as its own page at `/ext/<id>/`, with Open <its name> in the header of its page and, once it runs, on its card. What `ctx.page.send` sends reaches each open copy at `/ext/<id>/events` (server-sent events). Served only while it is on |
@@ -236,7 +236,7 @@ permissions = { network = ["api.elprisetjustnu.se"], home_assistant = "act", llm
 | `memory = "read"` or `"write"` | Remembered facts and his diary; writing goes through the same checks as `remember` | "Reads his memory", "Reads and adds to his memory" |
 | `presence = true` | Whether you are home, and since when | "Knows whether you are home" |
 | `llm = true` | The background model, through `ctx.llm` | "Uses his brain for work in the background" |
-| `extensions = ["id", ...]` | The read tools of those extensions, through `ctx.ext` | "Uses actions of News and Spotify" |
+| `extensions = ["id", ...]` | The read tools of those extensions, through `ctx.ext` | "Uses actions of News and Agenda" |
 | `speakers = true` | Playing an audio stream on the speakers, through `ctx.speakers` | "Plays on your speakers" |
 | `voice = true` | His state in each room and his speech as it plays, through `ctx.voice.events()`: each piece of audio with when it plays and the sentence it starts, sound tags kept, and when he is cut short | "Hears what he says, as he says it" |
 | `devices = true` | Every device in Home Assistant's registry, exposed or not, through `ctx.devices()`: name, maker, model, firmware and area; no states, network addresses, serial numbers or integration ids | "Sees the list of your devices" |
@@ -392,18 +392,6 @@ the tool the same way every time. An entry gives:
 
 A tool with `shortcut_only=True` is not offered to the model at all, so his prompt does not carry
 its description.
-
-This is how a party scene is built. The Spotify extension's `party(what, lights, volume)` tool (it
-needs `home_assistant = "act"`) plays a track on the speakers and arms a light show:
-
-1. When go-librespot reports the track as `playing`, the extension runs the `lights` Home Assistant
-   script, so the show starts with the sound rather than on a guessed delay.
-2. When the music stops, it turns that script off. A script started and stopped through `ctx.ha.call`
-   is one of Winston's [runs](home-assistant.md#runs-what-is-running-stopping-it-putting-back), so
-   turning it off puts back what it changed.
-
-The `lights` script must be a key in `ha.expose` for the `ctx.ha.call` to be allowed. A shortcut then wires a phrase ("party time") to `spotify.party`, with the track, scene and
-volume as its `args`.
 
 ## Home Assistant entities
 

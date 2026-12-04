@@ -130,7 +130,7 @@ slot. `winston check brain` does the same for the brain on written requests.
 | Option | What it does |
 | --- | --- |
 | `--with FILE` | Scores a candidate: a config file laid over yours (another speech engine, another model, another prompt) |
-| `--phrases FILE` | Scores typed requests instead of marked turns, for a kind of request rather than one mistake. Each has `expect` and `forbid`, and `before` lines asked first in the same conversation (`tests/music_phrases.yaml`; your own phrasings belong in `data/`) |
+| `--phrases FILE` | Scores typed requests instead of marked turns, for a kind of request rather than one mistake. Each has `expect` and `forbid`, and `before` lines asked first in the same conversation (`tests/prompt_phrases.yaml`; your own phrasings belong in `data/`) |
 | `--runs N` | With `--phrases`, runs each request N times at the live temperature, so one that fails one time in three shows as a rate |
 
 ## 2. Directory
@@ -163,14 +163,14 @@ the names are names, never instructions. A name cannot start a heading or a note
 ### Still to build
 
 - **More entries.** A name, its aliases, its kind (light, scene, room, shortcut, artist, playlist,
-  person, voice), its room, and what it resolves to: an entity, a Spotify URI, a tool with arguments.
+  person, voice), its room, and what it resolves to: an entity, a media id, a tool with arguments.
   From rooms, shortcuts, contacts, cloned voices and his own name, and from extensions through the
-  SDK, growing `@ext.hint_words` from bare words into entries (Spotify: the artists and playlists in
+  SDK, growing `@ext.hint_words` from bare words into entries (a music extension: the artists and playlists in
   your library).
 - **Names for hearing.** The directory's names given to hearing as context, so an artist in your
   library is expected before it is said. Today hearing gets the [hint words](voices.md#hint-words).
-- **Ranked lookups.** For lists too long to put in front of the brain (a music library, all of
-  Spotify), a lookup returns a few ranked candidates and the brain picks.
+- **Ranked lookups.** For lists too long to put in front of the brain (a music library, a streaming
+  catalogue), a lookup returns a few ranked candidates and the brain picks.
 
 ## 3. Hearing
 

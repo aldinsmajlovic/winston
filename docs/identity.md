@@ -28,9 +28,8 @@ by default.
   `winston` or `winstond`), and the previous file is kept as `persona.md.bak`.
 - **Unchecked**, the file stays as it is and the prompt still opens with the new name.
 
-A rename restarts the voice, satellite and Discord channels. Two names do not change with his: a room
-box's wake word, set per box under Ways to talk ([Voice PE](voice-pe.md)), and Speaker name in
-Spotify, a setting of its own ([built-in extensions](built-in-extensions.md#spotify)).
+A rename restarts the voice, satellite and Discord channels. One name does not change with his: a room
+box's wake word, set per box under Ways to talk ([Voice PE](voice-pe.md)).
 
 ## How he addresses you
 

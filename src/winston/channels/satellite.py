@@ -472,7 +472,7 @@ class Satellite:
 
     def _stop_playing(self):
         """"Stop." while an extension's stream plays on the box: silent at once, and the extension is told
-        (@ext.on_speakers_stop), so it stops at the source too (Spotify pauses) and "resume" carries on."""
+        (@ext.on_speakers_stop), so it stops at the source too (a player pauses) and "resume" carries on."""
         ext = self._media["ext"]
         self.media({"action": "stop", "ext": ext})
 

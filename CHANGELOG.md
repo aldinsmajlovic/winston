@@ -3,6 +3,15 @@
 What each release brings, newest first. Winston shows the entries newer than yours on Status before
 you update, and `winston update` prints them after.
 
+## 0.1.35 (unreleased)
+
+- The Spotify extension is gone. Music plays through Home Assistant: put a media player on his list
+  (a Music Assistant player finds music on the services you signed in to there) and ask as before.
+  Mixes for a mood, ratings, the sleep timer and the party went with it.
+- If you had Spotify switched on: its settings in `config.yaml` are ignored, and its folder
+  (`state/extensions/spotify`, with the receiver and its sign-in) and the `SPOTIFY_` lines in `.env`
+  can be deleted. A shortcut that ran `spotify.party` no longer runs.
+
 ## 0.1.34 (2026-12-03)
 
 - Face works on a fresh install: its mouth model never loaded after a new download, and now does.

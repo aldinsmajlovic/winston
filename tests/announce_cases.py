@@ -53,7 +53,7 @@ async def fan_out():
 async def media_back():
     hub = Hub(cfg())
     box = hub.subscribe("satellite", "Main Room")
-    play = {"type": "media", "action": "play", "id": "m1", "ext": "spotify", "url": "http://x", "title": "Song"}
+    play = {"type": "media", "action": "play", "id": "m1", "ext": "music", "url": "http://x", "title": "Song"}
     expect("a stream goes to the box", hub.publish_media(play, "main room") == 1 and box.get_nowait() == play)
     hub.unsubscribe("satellite", box)                   # the satellite restarts
     again = hub.subscribe("satellite", "main room")
@@ -65,7 +65,7 @@ async def media_back():
            and back.get_nowait() == play)
     hub.publish_media({"type": "media", "action": "stop", "ext": "news"}, "main room")
     expect("another extension's stop leaves it", hub.subscribe("satellite", "main room").qsize() == 1)
-    hub.publish_media({"type": "media", "action": "stop", "ext": "spotify"}, "main room")
+    hub.publish_media({"type": "media", "action": "stop", "ext": "music"}, "main room")
     expect("once stopped, a new box gets nothing", hub.subscribe("satellite", "main room").qsize() == 0)
     empty = Hub(cfg())
     empty.publish_media(play)

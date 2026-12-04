@@ -43,7 +43,7 @@ type Props = {
   folded?: boolean
   /** Where the actions come from: draws a group header with a fold, a summary and a link. */
   source?: { name: string; icon?: ReactNode; to?: string; off?: boolean }
-  /** Who chose what each action asks for, named in the confirm ("Spotify marked it..."); the
+  /** Who chose what each action asks for, named in the confirm ("News marked it..."); the
    * source's name by default. */
   maker?: string
   /** The values to store for an action; null removes the key, so the declared choice applies. */

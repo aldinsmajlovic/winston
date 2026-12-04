@@ -71,7 +71,7 @@ function Commands({ commands }: { commands: Command[] }) {
 
 type Props = {
   title: string
-  /** The page above this one, drawn as a breadcrumb before the title ("Extensions / Spotify"). */
+  /** The page above this one, drawn as a breadcrumb before the title ("Extensions / News"). */
   back?: { to: string; label: string }
   /** One sentence on what the page is for, first in it. */
   intro?: ReactNode

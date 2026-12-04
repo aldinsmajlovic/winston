@@ -87,8 +87,8 @@ under.
 
 ### Accounts
 
-`Account` is an account the user signs in to in the browser (OAuth 2's authorization code). Spotify's,
-trimmed:
+`Account` is an account the user signs in to in the browser (OAuth 2's authorization code). For
+Spotify's:
 
 ```python
 account: bool = Account("SPOTIFY_ACCOUNT", authorize="https://accounts.spotify.com/authorize",
@@ -127,9 +127,9 @@ A list only the extension knows (its playlists, its accounts' calendars) comes f
 with 5 s to answer, and returns `Choice(value, label, hint, image)` items or plain values:
 
 ```python
-class SpotifySettings(Settings):
+class MusicSettings(Settings):
     mix_playlist: str | None = Field(None, title="Playlist for mixes", choices="playlists",
-                                     placeholder="None: Spotify's queue")
+                                     placeholder="None: the queue")
     names: dict[str, str] = Field(default_factory=dict, title="Your names for playlists",
                                   key_title="Playlist", value_title="What you call it", key_choices="playlists")
 
@@ -162,7 +162,7 @@ raises is logged and shown on its page.
 | `@ext.hook` | `json`, `headers` |
 | `@ext.job`, run by a timer from `ctx.later`, a hook or `winston ext run` | `time`, `data` |
 | `@ext.on_settings` | `old` (the settings before the save) |
-| `@ext.on_speakers_stop` | `time`: he said "stop" to a box while your `ctx.speakers` stream played. The box is silent already, so stop at your source (Spotify pauses) |
+| `@ext.on_speakers_stop` | `time`: he said "stop" to a box while your `ctx.speakers` stream played. The box is silent already, so stop at your source (pause the player) |
 | `@ext.validate` | `settings` (the ones being saved; `ctx.settings` still holds the saved ones) |
 | `@entity.on_change` | `value`, and `entry` for a `per` entity |
 | `@entity.on_press` | `entry` for a `per` entity |
@@ -220,7 +220,7 @@ is under [tools](extensions.md#tools).
 | `filler_after` | 1 | Seconds before the filler; 0 says it as the call starts |
 | `title` | The name in words | A short verb phrase for people ("Play music") |
 | `summary` | None | One sentence for people on what it does ("Plays a song, artist, album, playlist, genre or mood on your speakers.") |
-| `shortcut_only` | `False` | For a tool a [shortcut](extensions.md#running-a-tool-from-a-phrase) runs with fixed arguments (Spotify's party). The model is not offered it, so his prompt does not carry its description |
+| `shortcut_only` | `False` | For a tool a [shortcut](extensions.md#running-a-tool-from-a-phrase) runs with fixed arguments (a party scene). The model is not offered it, so his prompt does not carry its description |
 
 The docstring's first paragraph describes the tool, and an `Args:` section each argument.
 
@@ -296,7 +296,7 @@ and `ctx.progress()` are not awaited. Everything else reaches winstond, Home Ass
 Trust"), up to 160 characters, or `None` once it is over. `@ext.context` is for what holds for a
 whole conversation.
 
-- It goes in front of each thing said to him while it lasts (`[09:30; spotify: playing ...]`), read
+- It goes in front of each thing said to him while it lasts (`[09:30; music: playing ...]`), read
   fresh each message, so it costs no prompt cache.
 - It is cleared when the extension's process starts or stops.
 
@@ -341,8 +341,7 @@ Both need `speakers`.
 | `ctx.speakers.volume(level=None, change=0)` | The box's own volume, 0 to 1 (what its dial sets: the voice and everything it plays). Sets it to `level`, moves it by `change`, or only reads it; returns it after, or `None` while no box has reported one |
 
 The box turns a stream down while it listens and while he talks, and stops it when he says "stop"
-(`@ext.on_speakers_stop`). Each box reports its volume on every change, the dial's too. Spotify uses
-`volume` to turn the box up when asked for louder with its own level at full.
+(`@ext.on_speakers_stop`). Each box reports its volume on every change, the dial's too.
 
 ### His voice and its page
 

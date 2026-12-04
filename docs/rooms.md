@@ -113,7 +113,7 @@ yours.
 - **The mic.** The box holds the room's mic with a lease it renews every 5 s during its turn. A browser
   session follows the room's mic and turns its microphone into silence while the box has it.
 - **The stamp.** Each message the model sees starts with the time, the room, and what extensions say is
-  going on now (`ctx.ongoing`), read fresh each message: `[09:30, room: Main Room; spotify: playing Oh
+  going on now (`ctx.ongoing`), read fresh each message: `[09:30, room: Main Room; music: playing Oh
   Dove by Men I Trust]`. So "who is this?" or "not this one" in a new conversation knows the song. The
   stamp stays in the history, so the cached prompt does not change.
 - **Server slots.** With llama.cpp running more than one slot, each session keeps to one

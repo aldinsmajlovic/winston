@@ -63,8 +63,7 @@ He runs scripts through Home Assistant's REST API, not its MCP server. Both wait
 end, but a REST call that is cut off leaves the script running, while an MCP call that is cut off
 stops it halfway and skips the script's own restore. Every way a script runs goes this way: his own
 tool calls, shortcuts, actions approved during [lockdown](lockdown.md) and extensions calling his
-tools. An extension that starts a script itself with `script.turn_on`, as the Spotify party does,
-never waited.
+tools. An extension that starts a script itself with `script.turn_on` never waited.
 
 ### Runs: what is running, stopping it, putting back
 
@@ -95,7 +94,7 @@ nothing.
 
 Every way a script starts goes through the runs: his tool calls, Home Assistant's own turn on and
 turn off intents on a script, shortcuts, lockdown approvals, extensions calling his tools, and an
-extension's `script.turn_on` and `script.turn_off` (`ctx.ha.call`), as the Spotify party's lights.
+extension's `script.turn_on` and `script.turn_off` (`ctx.ha.call`).
 The channels ask winstond for them (`/api/scripts/start`, `stop`, `free`; `GET /api/scripts/runs`
 lists them); winstond refuses a caller that uses another Home Assistant.
 
@@ -136,13 +135,9 @@ script. Saying just one of the phrases runs the tool straight away, without the 
 | Key | What it is |
 | --- | --- |
 | `phrases` | What you say to run it |
-| `tool` | An extension tool as `extension.tool` (`spotify.party`), a script as `script.name`, or one of his own tools by name (`start_over`) |
+| `tool` | An extension tool as `extension.tool` (`news.get_news`), a script as `script.name`, or one of his own tools by name (`start_over`) |
 | `args` | The fixed arguments it runs with |
 | `say_first`, `quiet_after` | As in the table above |
-
-This is how a party works: one phrase plays music on his own speakers and runs a light show (the
-Spotify `party` tool in [built-in extensions](built-in-extensions.md#spotify)), which a script alone
-could not do, since it cannot reach the speakers.
 
 ## Aliases matter more than rooms
 
@@ -171,6 +166,24 @@ vacuum segments to areas". The map of the house names the areas it is mapped to 
 so "clean the kitchen" works with nothing else in the kitchen on his list; a room left unmapped is
 not offered. Keep vacuums out of the brain trials: a trial makes the real call, and only lights are
 put back afterwards.
+
+## Music
+
+Music plays through Home Assistant: Winston has no music service of his own. A media player on his
+list brings Home Assistant's own actions for it: find and play, pause and resume, next and previous,
+and the volume. So "play Massive Attack in the living room" searches on that player and plays what it
+finds there.
+
+- **What a player can find** is up to its integration. A [Music Assistant](https://www.music-assistant.io)
+  player searches the services you signed in to there (Spotify, Tidal, your own files), and it is
+  what keeps several speakers in sync. A player that cannot search can still be paused, skipped and
+  turned up or down.
+- **Which speaker** is the one you name, so give a player its room's name or an alias
+  ([aliases](#aliases-matter-more-than-rooms)).
+- **A room box** plays music once it is shared with Home Assistant
+  ([sharing it](voice-pe.md#sharing-it-with-home-assistant)): Home Assistant plays media on it and
+  Winston keeps the microphone. Music Assistant can also take it as a Sendspin player, in sync with
+  other speakers ([his firmware](voice-pe.md#winstons-firmware-okay-winston)).
 
 ## What Save does
 

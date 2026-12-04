@@ -493,7 +493,7 @@ cd web && pnpm install && pnpm build   # guardrails, lint, type check, bundle in
 
 The smoke test runs in the system Chromium, or Chrome where there is none (or set `CHROMIUM`). It
 starts a throwaway `winston up --no-start` on a free port and deletes it all afterwards. Nothing it does
-reaches the running brain, voice server, channels, MCP servers or Spotify receiver:
+reaches the running brain, voice server, channels or MCP servers:
 
 - it copies `config.yaml` and `persona.md` from the data directory Winston uses (or `WINSTON_SOURCE`)
   to a temp directory, with fake keys;
