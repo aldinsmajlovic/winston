@@ -3,7 +3,7 @@
 What each release brings, newest first. Winston shows the entries newer than yours on Status before
 you update, and `winston update` prints them after.
 
-## 0.1.36 (unreleased)
+## 0.1.36 (2026-12-09)
 
 - On a 24 GB card his brain is now Qwen4-35B-A3B. In the brain trials it got more requests right than
   Qwen3.8-27B and started answering in about half the time. It downloads about 30 GB once and keeps
