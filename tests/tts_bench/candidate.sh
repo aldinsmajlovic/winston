@@ -22,8 +22,8 @@ case "$name" in
   voxcpm2)    dir=voxcpm2;   port=8892; args=() ;;
   gepard)     dir=gepard;    port=8893; args=() ;;
   gepard-1.0) dir=gepard;    port=8894; args=(--checkpoint nineninesix/gepard-1.0) ;;
-  breeze2)    dir=breeze2;   port=8896; args=() ;;
-  breeze2-fast) dir=breeze2; port=8897; args=(--fast backbone_decode depth_decoder codec) ;;
+  breeze2)    dir=breeze2;   port=8896; args=(--backbone-bits 16) ;;
+  breeze2-fast) dir=breeze2; port=8897; args=(--fast backbone_decode depth_decoder codec --backbone-bits 16) ;;
   breeze2-int4) dir=breeze2; port=8898; args=(--fast backbone_decode depth_decoder codec --backbone-bits 4 --text-encoder-bits 4) ;;
   breeze2-b4g32t8) dir=breeze2; port=8898; args=(--fast backbone_decode depth_decoder codec --backbone-bits 4 --int4-group 32 --text-encoder-bits 8) ;;
   breeze2-voice) dir=breeze2; port=8897; args=(--fast backbone_decode depth_decoder codec --text-encoder-bits 8) ;;  # the breeze2 Voice preset

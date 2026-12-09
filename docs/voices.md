@@ -98,7 +98,8 @@ graphs. Its codec encoder runs on the CPU and its decoder in fp16, which keeps i
 | `--pause-secs` | 0.25 | Silence after each sentence, since Breeze stops about 0.04 s after its last sound |
 | `--cfg` | 1.0 | Guidance scale; above 1 runs two branches, which upstream says makes tags come out more reliably |
 | `--fast` | none | Stages to capture as CUDA graphs; the preset captures `backbone_decode depth_decoder codec` |
-| `--backbone-bits`, `--text-encoder-bits` | 16 | Below 16 builds those parts in RAM and sends 8-bit or 4-bit weights to the card; a 4-bit backbone garbles words |
+| `--backbone-bits` | 8 | 16 keeps the backbone in bf16 (1.3 GB more, 12 ms sooner to the first sound); 4 garbles words |
+| `--text-encoder-bits` | 16 | Below 16 builds the model in RAM and sends 8-bit or 4-bit weights to the card; the preset passes 8 |
 
 Change them in the engine's arguments under How it runs on the Speaking card.
 

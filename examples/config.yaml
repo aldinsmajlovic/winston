@@ -69,8 +69,6 @@ engines:
       - codec
       - --text-encoder-bits
       - "8"
-      - --backbone-bits
-      - "8"
 
 llm:
   provider: openai_compatible

@@ -190,7 +190,8 @@ def main():
     ap.add_argument("--pause-secs", type=float, default=0.25,
                     help="silence after each sentence: Breeze ends one about 0.04 s after its last sound")
     ap.add_argument("--fast", nargs="*", default=[], choices=STAGES, help="stages to capture as CUDA graphs")
-    ap.add_argument("--backbone-bits", type=int, default=16, choices=(4, 8, 16), help="below 16 builds in RAM (docstring)")
+    ap.add_argument("--backbone-bits", type=int, default=8, choices=(4, 8, 16),
+                    help="below 16 builds in RAM (docstring); 8 by default since 2026-12-09, 1.3 GB less than 16")
     ap.add_argument("--text-encoder-bits", type=int, default=16, choices=(4, 8, 16), help="below 16 builds in RAM")
     ap.add_argument("--int4-group", type=int, default=128, choices=(32, 64, 128, 256), help="weights per 4-bit scale")
     args = ap.parse_args()

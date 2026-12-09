@@ -152,8 +152,9 @@ TTS: list[Fragment] = [
             "cwd": "{repo}/services/tts-breeze2",
             "cmd": ["{repo}/services/tts-breeze2/.venv/bin/python", "server.py",
                     "--voice", "{data}/voices/librivox/minter_card2_aged.wav", "--voices-dir", "{data}/voices", "--port", "8880",
-                    "--fast", "backbone_decode", "depth_decoder", "codec", "--text-encoder-bits", "8",
-                    "--backbone-bits", "8"],   # 1.3 GB less than bf16, 12 ms later (docs/voice-benchmarks.md)
+                    "--fast", "backbone_decode", "depth_decoder", "codec", "--text-encoder-bits", "8"],
+            # The backbone in 8 bits is the server's default: 1.3 GB less than bf16, 12 ms later
+            # (docs/voice-benchmarks.md), and installs from before it get it without a change here.
         },
         "settings": {"tts": {"base_url": "http://127.0.0.1:8880/v1", "api_key_env": None,
                              "voice": "librivox/minter_card2_aged", "sample_rate": 24000}},
