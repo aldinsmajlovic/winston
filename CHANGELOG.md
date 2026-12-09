@@ -3,6 +3,19 @@
 What each release brings, newest first. Winston shows the entries newer than yours on Status before
 you update, and `winston update` prints them after.
 
+## 0.1.36 (unreleased)
+
+- On a 24 GB card his brain is now Qwen4-35B-A3B. In the brain trials it got more requests right than
+  Qwen3.8-27B and started answering in about half the time. It downloads about 30 GB once and keeps
+  11.5 GB of it in the computer's memory, so it needs about 12 GB of RAM free.
+- Already on the 24 GB setup? Your brain stays the 27B until you switch: on the Brain page pick
+  llama.cpp on NVIDIA under Runs on, choose Replace, and Save. The 27B stays in the Model list; with it,
+  set Effort on home requests back to Medium.
+- Breeze TTS 2 takes 1.3 GB less of the graphics card, with nothing to change, and a 16 GB card now
+  keeps more of the conversation in mind.
+- If the brain refuses the thinking effort you picked, he thinks at the model's own default instead of
+  not answering, and the log says so.
+
 ## 0.1.35 (2026-12-04)
 
 - The Spotify extension is gone. Music plays through Home Assistant: put a media player on his list
