@@ -307,6 +307,20 @@ In a blind ranking Aldin heard the three builds as the same in both rounds he ra
 mostly one sentence, where chaining makes no difference, so the Voice preset stays: the .cpp build
 saves 0.07 s and 0.9 GB, which nothing on the card is waiting for, and would lose chaining.
 
+### An 8-bit backbone again, 8 December
+
+To make room for a bigger brain (Qwen4-35B-A3B, [hardware](hardware.md#comparing-brains)), the Voice
+preset with `--backbone-bits 8` against the preset as it is, alone on the card, 20 lines in three voices:
+
+| Breeze TTS 2 | First sound | Real-time factor | Word errors | GPU memory |
+| --- | --- | --- | --- | --- |
+| The preset (backbone bf16) | 194 ms | 0.42 | 3.8% | 5.4 GB |
+| `--backbone-bits 8` | 206 ms | 0.52 | 1.8% | 4.1 GB |
+
+It saves 1.3 GB for 12 ms more to the first sound, and still speaks about twice as fast as it is
+heard. In October it was taken back because nobody had listened to it; the blind pairs are in
+`tests/tts_bench/work/listen-breeze2-bb8.html` (10 pairs against the preset), not yet heard.
+
 ## Reference clips
 
 ### Clarity in noise, by reference voice, 8 October

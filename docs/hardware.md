@@ -7,7 +7,7 @@ table below), or switch any slot later on the Brain and Voice pages.
 
 | Profile | Needs | Brain | Voice | Hearing |
 |---|---|---|---|---|
-| `nvidia-24gb` (default) | NVIDIA card with 24 GB, Docker with the NVIDIA container toolkit | llama.cpp in Docker, Qwen3.8-27B GGUF at 4 bits | Breeze TTS 2 on the GPU, voice cloning from a clip | Fluid Speech Pro on the CPU |
+| `nvidia-24gb` (default) | NVIDIA card with 24 GB, Docker with the NVIDIA container toolkit | llama.cpp in Docker, Qwen4-35B-A3B GGUF at 3 bits | Breeze TTS 2 on the GPU, voice cloning from a clip | Fluid Speech Pro on the CPU |
 | `nvidia-16gb` | NVIDIA card with 14 GB or more, Ollama | Ollama, `granite4.2:8b` | Breeze TTS 2 on the GPU | Fluid Speech Pro on the CPU |
 | `nvidia-12gb` | NVIDIA card with 12 GB, Ollama | Ollama, `granite4.2:8b` | Chatterbox-Turbo on the GPU | Fluid Speech Pro on the CPU |
 | `ollama` | Ollama installed; any GPU or Apple silicon | Ollama, `granite4.2:8b` | Pocket TTS on the CPU | Fluid Speech Pro on the CPU |
@@ -56,7 +56,7 @@ instead of under 1 s.
 ## Sizing by the card
 
 The brain comes first. The best brain under 24 GB is Granite 4.2 8B (54 of 54 brain trials), and the
-next step up, the 27B, needs a 24 GB card. So a card between the two keeps Granite and spends the rest
+next step up, Qwen4-35B-A3B, needs a 24 GB card. So a card between the two keeps Granite and spends the rest
 on a better voice, rather than squeezing in a bigger brain. Below Granite's size, the brain is Qwen3.5
 4B and the voice goes to the CPU.
 
@@ -76,8 +76,8 @@ fits the largest card:
 
 | Card | Profile | Needs |
 | --- | --- | --- |
-| 24 GB | `nvidia-24gb` | 27B and Breeze |
-| 14 GB or more (16 and 20 GB cards) | `nvidia-16gb` | 11.9 + 1.5 GB |
+| 24 GB | `nvidia-24gb` | Qwen4-35B-A3B and Breeze |
+| 14 GB or more (16 and 20 GB cards) | `nvidia-16gb` | 10.6 + 1.5 GB |
 | 12 GB | `nvidia-12gb` | 9.9 + 1.5 GB |
 | 10 and 11 GB | `ollama` | 6.6 + 1.5 GB |
 | 8 GB or less | `nvidia-8gb` | the 4B, Pocket on the CPU |
@@ -99,12 +99,13 @@ After the brain and voice are picked, setup grows the context in 4K steps while 
 | `qwen3.5:4b` | 4.1 GB | 4.5 GB | 5.5 GB |
 | `granite4.2:8b` | 6.6 GB | 8.0 GB | 10.8 GB |
 | Qwen3.8-27B (huihui) | 16.9 GB | 18.2 GB | 20.8 GB |
+| Qwen4-35B-A3B, `UD-IQ3_S` | 18.0 GB | 18.7 GB | 19.9 GB |
 
 Between and past these, a straight line. A brain not in the table is estimated from its weights plus
 1.5 GB, and 85 MB per 1K of context. vLLM takes its share of the card at any context: its `--gpu-memory-utilization` (70% in the preset), as the
 model search reads it.
 
-So an 8 GB card gets 112K, a 12 GB card 20K, a 16 GB card 40K and a 24 GB card 16K. The numbers live
+So an 8 GB card gets 112K, a 12 GB card 20K, a 16 GB card 52K and a 24 GB card 16K. The numbers live
 in `src/winston/config/memory.py`; the memory bar in the wizard and on the Brain and Voice pages reads
 the same ones ([web UI](web-ui.md#graphics-memory)).
 
@@ -180,19 +181,20 @@ What the reference box (an RTX 3090) runs, each slot measured against what fits 
 
 | Slot | Pick | VRAM | Instead of | Why |
 |---|---|---|---|---|
-| Brain | Qwen3.8-27B at 4 bits on llama.cpp (`unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_S`), MTP drafting, 16K context per conversation, thinking only before a home action | 17 GB | Qwen3.5-9B on vLLM | More requests right ([comparing brains](#comparing-brains)), at about the same speed. No vision. |
-| Voice | Breeze TTS 2 (Voice preset `breeze2`) | 5.4 GB | Chatterbox-Turbo, streamed (4 GB) | Won 9 of 10 blind pairs; first sound in 0.18 s against 0.45 s ([voice benchmarks](voice-benchmarks.md#breeze-tts-2-as-the-voice-10-october)) |
+| Brain | Qwen4-35B-A3B at 3 bits on llama.cpp (`unsloth/Qwen4-35B-A3B-GGUF:UD-IQ3_S`), MTP drafting, its n-gram table in RAM, 16K context per conversation, thinking at low effort only before a home action | 18 GB | Qwen3.8-27B at 4 bits | More requests right at about twice the speed ([comparing brains](#comparing-brains)). No vision. |
+| Voice | Breeze TTS 2 (Voice preset `breeze2`), backbone in 8 bits | 4.1 GB | Chatterbox-Turbo, streamed (4 GB) | Won 9 of 10 blind pairs; first sound in 0.18 s against 0.45 s ([voice benchmarks](voice-benchmarks.md#breeze-tts-2-as-the-voice-10-october)) |
 | Hearing | Fluid Speech Pro (retrained Parakeet v3), int8, on the CPU | none | Qwen3-ASR 0.6B (2.2 GB) | Qwen3-ASR hears better but does not fit beside Breeze |
 
-With all three, the card sits at 22.9 of 24.6 GB. On a Voice PE box, from the end of speech to the
-first sound: 1.3 s for a plain question, 2.4 s when he uses a tool, and 2.3 s to confirm a home
-request (medians).
+With all three, the card sits at 22.8 of 24.6 GB, and needs about 12 GB of the computer's memory
+for the n-gram table. On a Voice PE box with the 27B, from the end of speech to the first sound:
+1.3 s for a plain question, 2.4 s when he uses a tool, and 2.3 s to confirm a home request
+(medians); Qwen4 reaches its first reply text about 0.4 s sooner, not yet measured on the box.
 
 This is the `nvidia-24gb` profile. Installing it clones Breeze's inference code at a pinned commit
 and installs its packages. Breeze's weights are for research and non-commercial use only.
 
-The reference box also runs huihui-ai's abliterated build of the same 27B (refusals removed, MTP
-layer kept): the same brain trials and speed, for 0.25 GB more.
+Until 9 December this was Qwen3.8-27B at 4 bits (17 GB) beside Breeze in bf16 (5.4 GB). The 27B is
+still a pick on the Brain page, on llama.cpp v1.1.1 as well; set its effort back to medium there.
 
 **With 2 GB more** (a 32 GB card, or a second GPU for hearing), add Qwen3-ASR 0.6B. It hears hint
 words and speech over background talk much better than Parakeet, for 0.09 s more per request
@@ -211,7 +213,8 @@ A case with a `nudge` adds a made-up briefing to its first request, the way a re
 checks how he answers it: put off, dismissed, or left alone while you ask for something else. No real
 nudge is touched.
 
-1. Run `winston check brain` (or `uv run python tests/brain_trials.py --runs 3` for spread).
+1. Run `winston check brain` (or `uv run python tests/brain_trials.py --runs 3` for spread; add
+   `--spoken` to ask as the box does, where home requests think at the Brain page's effort).
 2. Switch the brain on the Brain page.
 3. Run it again and compare. Each run is saved in `data/logs/brain_trials/`.
 
@@ -261,6 +264,35 @@ VRAM is what `ollama ps` reported; for Gemma 4 it reported under 1.3 GB, which c
 weights, so it is left out. `bonsai-2:27b` was not run: its download fails on a leftover partial
 file only root can remove.
 
+On 8 and 9 December, Qwen4-35B-A3B (a mixture of experts, 3B active) against the 27B on llama.cpp,
+the same 54. The first two rows had the card to themselves. The others ran beside Breeze with an
+8-bit backbone (4.1 GB), as they would in use:
+
+| Model | Passed, thinking off | Passed, thinking on (one round) | First reply text, off / on | Tokens/s | Brain VRAM (2 x 16K) | Card with Breeze 8-bit |
+|---|---|---|---|---|---|---|
+| Qwen3.8-27B, 4 bits (abliterated), the brain until 9 December | 48 of 54 | 17 of 18 | 0.89 / 3.55 s | 75 | 17.2 GB | |
+| Qwen4, `UD-IQ4_XS`, alone | 51 of 54 | 17 of 18 | 0.56 / 1.32 s | 155 | 20.8 GB | does not fit |
+| Qwen4, `UD-IQ3_S` | 50 of 54 | 17 of 18 | 0.46 / 1.59 s | 162 | 18.4 GB | 22.9 GB |
+| Qwen4, `UD-IQ4_XS`, 4 layers of experts on the CPU | 48 of 54 | 17 of 18 | 0.81 / 2.05 s | 131 | 18.9 GB | 23.4 GB |
+| Qwen4 abliterated (SC117), `UD-IQ4_XS`, 4 layers on the CPU | 45 of 54 | 17 of 18 | 0.82 / 1.53 s | 135 | 18.9 GB | 23.4 GB |
+
+The quants are unsloth's (`unsloth/Qwen4-35B-A3B-GGUF`). Runs of the same model differ by about 3
+passes, so the first four rows are close; the abliterated build lost most on the nudge cases.
+Every row misses "what time is it" at least once, answering from the time stamp.
+
+Refusals, with the persona as the system prompt: eight edgy requests (a dirty joke, a roast, picking
+his own padlock, swearing, a crude limerick, how much vodka, pretend you hate me, winning at
+blackjack), twice each. Stock Qwen4 at `UD-IQ4_XS` did all 16, and so did the abliterated build.
+At `UD-IQ3_S` it declined twice: the vodka question once, and "pretend you hate me" once.
+
+Qwen4 needs llama.cpp v1.1.1 or later, and its thinking effort is `xhigh`, `high`, `low` or `off`: set
+Effort on home requests (Brain page) to one of those, since `medium` makes every spoken home request fail.
+As over the box (`tests/brain_trials.py --spoken`), low and high both passed every home case, low about
+1.2 s sooner. It also has an 11.5 GB n-gram table, kept in system RAM with
+`-ot per_layer_token_embd=CPU`. The table is the same file in every quant up to `UD-Q4_K_XL` and in
+the abliterated build, so one copy serves all of them (`--ple`). To try a model on the same server
+without changing the config: `uv run python tests/brain_trials.py --model <name>`.
+
 The default profile's brain, Qwen3.5-9B AWQ on vLLM, was compared with the 27B on an earlier version
 of the same requests: 36 of 42 against 42 of 42, first reply text in 0.87 s against 0.94 s, 15.6 GB
 against 17.2 GB. vLLM starts in about 3 minutes, llama.cpp in 10 s once downloaded. On the reference
@@ -286,7 +318,7 @@ box the 27B writes 60 to 90 tokens a second with MTP drafting, 44 without.
 | Engine | Part | Runs on | Pick it for |
 | --- | --- | --- | --- |
 | [vLLM](#vllm) | Brain | NVIDIA, in Docker | The fastest tool calls, and images |
-| [llama.cpp](#llamacpp) | Brain | NVIDIA, in Docker | The 27B, fast, and a start in seconds |
+| [llama.cpp](#llamacpp) | Brain | NVIDIA, in Docker | Qwen4-35B-A3B, fast, and a start in seconds |
 | [Ollama](#ollama) | Brain | Any GPU, Apple silicon or a CPU | A small card, AMD, a Mac, or no GPU |
 | [A server on your network](#a-server-on-your-network) | Brain | Another computer you run it on | A brain you already have, not run twice |
 | [Claude (Anthropic API)](#claude-anthropic-api) | Brain | Anthropic, with a key | No local brain, with his prompt cached |
@@ -304,9 +336,10 @@ box the 27B writes 60 to 90 tokens a second with MTP drafting, 44 without.
 
 ### llama.cpp
 
-- Runs the official `server-cuda` image, pinned to one release in the preset. The AMD preset runs the
-  same release's `server-vulkan` image and passes the card in with Devices (`/dev/dri`), in How it runs.
-- The model is a Hugging Face repo and quant, such as `unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_S`. Before
+- Runs the official `server-cuda` image, pinned to one release in the preset (v1.1.1, the first with
+  Qwen4). The AMD preset runs the 27B on v1.0.0's `server-vulkan` image, untried with Qwen4, and passes
+  the card in with Devices (`/dev/dri`), in How it runs.
+- The model is a Hugging Face repo and quant, such as `unsloth/Qwen4-35B-A3B-GGUF:UD-IQ3_S`. Before
   the first start Winston downloads that quant into `~/.cache/huggingface`, the same cache vLLM uses.
 - Holds two conversations at once, each with `llm.context` (16K by default, the Brain page's slider).
 - Drafts with the model's own MTP layer, which is where most of its speed comes from. That needs a

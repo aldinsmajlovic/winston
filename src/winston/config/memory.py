@@ -24,10 +24,13 @@ BRAINS: dict[str, tuple[tuple[int, int], ...]] = {
     "qwen3.5:4b": ((16, 4236), (32, 4604), (64, 5588)),
     "huihui-ai/Huihui-Qwen3.8-27B-abliterated-GGUF:UD-DW-Q4_K_S": ((16, 17270), (32, 18598), (64, 21320)),
     "unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_S": ((16, 17014), (32, 18342), (64, 21064)),   # 0.25 GB under huihui's
+    # Measured 2026-12-09 with its n-gram table in RAM (-ot per_layer_token_embd=CPU), which an estimate from the
+    # files would count on the card (11.5 GB); hybrid attention, so the context costs a fraction of the 27B's.
+    "unsloth/Qwen4-35B-A3B-GGUF:UD-IQ3_S": ((16, 18400), (32, 19098), (64, 20422)),
 }
 # A voice's or hearing's MiB by preset id; one on the processor takes none. Gepard, Qwen3-TTS and VoxCPM2 are
-# from the voice benchmarks (docs/voices.md), the rest measured as above.
-VOICES = {"breeze2": 5382, "chatterbox": 3364, "gepard": 2253, "qwen3": 6656, "voxcpm2": 7066}
+# from the voice benchmarks (docs/voices.md), Breeze with its 8-bit backbone on 2026-12-08, the rest as above.
+VOICES = {"breeze2": 4106, "chatterbox": 3364, "gepard": 2253, "qwen3": 6656, "voxcpm2": 7066}
 HEARING = {"qwen3-asr-0.6b": 2314, "qwen3-asr-1.7b": 4896}
 # The same on the processor, in the computer's memory: Ollama with no layers on the card, Pocket speaking, the
 # built-in hearing transcribing. A GPU-only voice or hearing does not run there at all.
@@ -98,7 +101,7 @@ def recommend(total: int, other: int, kind: str = "nvidia") -> dict[str, Any]:
 
 
 assert round(at(BRAINS["granite4.2:8b"], 24)) == 7492 and round(at(BRAINS["granite4.2:8b"], 128)) == 16906
-assert fill(16376, 300 + VOICES["breeze2"], BRAINS["granite4.2:8b"]) == 40
+assert fill(16376, 300 + VOICES["breeze2"], BRAINS["granite4.2:8b"]) == 52
 
 
 # ---- Read from this computer -------------------------------------------------------------------------------

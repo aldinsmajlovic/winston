@@ -275,7 +275,7 @@ and voice: skipped during setup." with Set it up) after the wizard ends.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/setup-dark.png">
-  <img src="images/setup-light.png" alt="The setup wizard's Brain and voice step: the graphics memory bar at 92% with the picks recommended for the card, then llama.cpp with the 27B" width="720">
+  <img src="images/setup-light.png" alt="The setup wizard's Brain and voice step: the picks for this computer (llama.cpp, Breeze TTS 2, Fluid Speech Pro) and the graphics memory bar at 92%" width="720">
 </picture>
 
 The profile's picks, preselected, in one card, **Picked for his computer**: what runs his brain,

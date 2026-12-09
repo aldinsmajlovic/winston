@@ -18,7 +18,7 @@ RTX 3090 beside the 27B brain, on Winston's own lines in three voices.
 
 | Preset | Runs on | Memory | Clones from | Out | First sound | Word errors | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Breeze TTS 2 (`services/tts-breeze2`) | GPU | about 5.4 GB | a clip and its words | 24 kHz | 0.18 s | 3.5% | The most natural in blind pairs; beside the 27B brain only with Parakeet hearing; non-commercial weights |
+| Breeze TTS 2 (`services/tts-breeze2`) | GPU | about 4.1 GB | a clip and its words | 24 kHz | 0.18 s | 3.5% | The most natural in blind pairs; beside the 24 GB brain only with Parakeet hearing; non-commercial weights |
 | Chatterbox-Turbo, streamed (`services/tts-chatterbox`) | GPU | 4.2 GB | a clip | 24 kHz | 0.45 s | 3.4% | English only |
 | Gepard 1.1 (`services/tts-gepard`) | GPU | 2.2 GB | a clip alone | 22.05 kHz | 0.49 s | 14.4% | Drops and garbles more words than the others |
 | Pocket TTS (`services/tts-pocket`) | CPU | none | 26 built-in voices, a clip with Kyutai's gated weights, or a voice exported from one | 24 kHz | 0.71 s | 2.1% | No GPU at all; measured in its built-in voice george |
@@ -87,9 +87,10 @@ flags for that request only; fields it leaves out keep the startup values.
 
 Breeze's weights are for research and non-commercial use only, and its inference code is not a
 package: installing the preset clones [breeze-tts](https://github.com/breezeblue-ai/breeze-tts) into
-`services/tts-breeze2/upstream` at the commit its `pyproject.toml` pins (`[tool.winston] upstream`). The preset keeps the backbone and
-depth decoder in bf16, puts the text encoder in 8 bits and captures the per-frame work as CUDA
-graphs. Its codec encoder runs on the CPU and its decoder in fp16, which keeps it at about 5.4 GB.
+`services/tts-breeze2/upstream` at the commit its `pyproject.toml` pins (`[tool.winston] upstream`). The preset puts the backbone and
+text encoder in 8 bits, keeps the depth decoder in bf16 and captures the per-frame work as CUDA
+graphs. Its codec encoder runs on the CPU and its decoder in fp16, which keeps it at about 4.1 GB
+(5.4 GB with the backbone in bf16, 12 ms sooner to the first sound).
 
 | Argument | Default | What it does |
 | --- | --- | --- |

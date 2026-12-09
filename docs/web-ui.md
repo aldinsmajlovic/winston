@@ -209,7 +209,7 @@ works when he was started with `winston up`, as the service does. Add a custom e
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/brain-dark.png">
-  <img src="images/brain-light.png" alt="The Brain page: the graphics memory bar at 92%, then llama.cpp with the 27B, Ready before the first question switched on, and the context slider at 16K" width="720">
+  <img src="images/brain-light.png" alt="The Brain page: the graphics memory bar at 92%, then llama.cpp with Qwen4-35B-A3B, Ready before the first question switched on, and the context slider at 16K" width="720">
 </picture>
 
 #### Graphics memory

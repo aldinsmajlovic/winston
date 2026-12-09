@@ -203,6 +203,40 @@ async def shortcut():
           ([3, 1], [{"role": "user", "content": "[21:57] what happened?"}]))
     check("and says so first", said[-1:], ["That conversation had grown too long, so I've started a fresh one."])
 
+    # A home effort the model's template does not take (Qwen4 has no "medium": every spoken home request failed
+    # with a 500, 2026-12-09) is dropped for the model's default, and the request asked again.
+    from openai import InternalServerError
+    efforts = []
+
+    async def no_medium(self, context):
+        efforts.append(self._effort)
+        if self._think and self._effort == "medium":      # only a thinking request carries the effort
+            raise InternalServerError("Error code: 500 - Jinja Exception: Unexpected reasoning effort medium. "
+                                      "Supported efforts are xhigh, high, low and off.",
+                                      response=httpx.Response(500, request=httpx.Request("POST", "http://llm.invalid")),
+                                      body=None)
+
+        async def nothing():
+            return
+            yield
+        return nothing()
+    real, parent.get_chat_completions = parent.get_chat_completions, no_medium
+    llm._effort = "medium"
+    await llm.get_chat_completions(LLMContext([{"role": "user", "content": "[21:00] turn off the shelf lamp"}]))
+    await llm.get_chat_completions(LLMContext([{"role": "user", "content": "[21:01] turn on the shelf lamp"}]))
+    parent.get_chat_completions = real
+    check("an effort the model refuses: asked again at its default, and kept so", efforts, ["medium", "", ""])
+    llm._effort = "medium"
+    try:
+        parent.get_chat_completions = no_medium
+        await llm.get_chat_completions(LLMContext([{"role": "user", "content": "[21:02] what's the weather?"}]))
+        failed = None
+    except InternalServerError as e:
+        failed = e
+    finally:
+        parent.get_chat_completions = real
+    check("a request that does not think sends no effort to refuse", failed, None)
+
     # A request that fits only just is not refused but answered with nothing (2026-12-02: 16,383 tokens in a 16,384
     # context, an empty reply at the box). The tokens the last one took, as the server counted them, say there
     # is no room for the reply, so it starts afresh before asking.

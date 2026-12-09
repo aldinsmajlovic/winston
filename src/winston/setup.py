@@ -29,9 +29,10 @@ from winston.config import data_dir, repo_root
 HEADROOM_MIB = 1536        # a desktop on the same card, and spikes
 # The smallest card (MiB) for each profile, largest first: its brain and voice's peak with both working at once,
 # measured on the RTX 3090 on 2026-11-25 (docs/hardware.md), plus the headroom. The brain comes first, until it is
-# Granite 4.2 8B: the next step up, the 27B, needs a 24 GB card, so a card between spends the rest on a better voice.
+# Granite 4.2 8B: the next step up, Qwen4-35B-A3B, needs a 24 GB card, so a card between spends the rest on a better
+# voice. Breeze is its 8-bit backbone's 4106 MiB (2026-12-08) where it was 5382 with both working.
 FITS = [("nvidia-24gb", 23000),                   # the 24 GB cards report 24564 or 24576 MiB
-        ("nvidia-16gb", 12173 + HEADROOM_MIB),    # Granite 8B and Breeze TTS 2
+        ("nvidia-16gb", 6796 + 4106 + HEADROOM_MIB),    # Granite 8B and Breeze TTS 2
         ("nvidia-12gb", 10157 + HEADROOM_MIB),    # Granite 8B and Chatterbox-Turbo
         ("ollama", 6796 + HEADROOM_MIB)]          # Granite 8B, Pocket on the CPU
 

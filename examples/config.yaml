@@ -6,7 +6,7 @@ assistant:
 engines:
   llm:
     driver: docker
-    image: ghcr.io/ggml-org/llama.cpp:server-cuda-v1.0.0-b12359-b1b770d
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda-v1.1.1
     port: 8000
     health: /health
     startup_timeout: 900
@@ -46,6 +46,8 @@ engines:
       - draft-mtp
       - --spec-draft-n-max
       - "2"
+      - -ot                         # Qwen4's n-gram table in RAM, not on the card
+      - per_layer_token_embd=CPU
   tts:
     driver: subprocess
     port: 8880
@@ -67,13 +69,15 @@ engines:
       - codec
       - --text-encoder-bits
       - "8"
+      - --backbone-bits
+      - "8"
 
 llm:
   provider: openai_compatible
   base_url: http://127.0.0.1:8000/v1
-  model: unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_S
+  model: unsloth/Qwen4-35B-A3B-GGUF:UD-IQ3_S
   sampling: {temperature: 0.3, top_p: 0.8, presence_penalty: 0.0, max_tokens: 512}
-  thinking: {spoken: home, typed: always, home_effort: medium, control: chat_template}   # control: reasoning_effort for Ollama, none for hosted
+  thinking: {spoken: home, typed: always, home_effort: low, control: chat_template}   # control: reasoning_effort for Ollama, none for hosted
 
 stt: {provider: parakeet, model: FluidVoice-Labs/fluid-speech-pro-onnx, quantization: int8}
 tts:

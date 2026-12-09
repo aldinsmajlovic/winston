@@ -56,14 +56,18 @@ LLM: list[Fragment] = [
         "hint": "Fits the biggest brain on one card, so he gets the most requests right. Needs Docker with NVIDIA's "
                 "toolkit; he cannot see images.",
         "engine": {
-            "driver": "docker", "image": "ghcr.io/ggml-org/llama.cpp:server-cuda-v1.0.0-b12359-b1b770d", "port": 8000,
+            "driver": "docker", "image": "ghcr.io/ggml-org/llama.cpp:server-cuda-v1.1.1", "port": 8000,
             "health": "/health", "startup_timeout": 900, "gpu": True, "runtime": "nvidia",
             "env": {"NVIDIA_VISIBLE_DEVICES": "all", "NVIDIA_DRIVER_CAPABILITIES": "compute,utility"},
             "volumes": {"~/.cache/huggingface": "/root/.cache/huggingface"},   # llama.cpp reads the HF cache
-            "args": list(_LLAMACPP_ARGS),
+            # Qwen4's 11.5 GB n-gram table in RAM, not on the card; a model without one has nothing it matches.
+            "args": [*_LLAMACPP_ARGS, "-ot", "per_layer_token_embd=CPU"],
         },
+        # Qwen4's template takes efforts xhigh, high, low and off, no medium; low passed every home case, 1.2 s
+        # sooner than high (docs/hardware.md, Comparing brains).
         "settings": {"llm": {"provider": "openai_compatible", "base_url": "http://127.0.0.1:8000/v1", "api_key_env": None,
-                             "model": "unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_S", "thinking": {"control": "chat_template"}}},
+                             "model": "unsloth/Qwen4-35B-A3B-GGUF:UD-IQ3_S",
+                             "thinking": {"control": "chat_template", "home_effort": "low"}}},
     },
     {
         "id": "llamacpp-amd", "icon": "llamacpp", "title": "llama.cpp on AMD (Docker)", "needs": ["docker", "amd"],
@@ -148,7 +152,8 @@ TTS: list[Fragment] = [
             "cwd": "{repo}/services/tts-breeze2",
             "cmd": ["{repo}/services/tts-breeze2/.venv/bin/python", "server.py",
                     "--voice", "{data}/voices/librivox/minter_card2_aged.wav", "--voices-dir", "{data}/voices", "--port", "8880",
-                    "--fast", "backbone_decode", "depth_decoder", "codec", "--text-encoder-bits", "8"],
+                    "--fast", "backbone_decode", "depth_decoder", "codec", "--text-encoder-bits", "8",
+                    "--backbone-bits", "8"],   # 1.3 GB less than bf16, 12 ms later (docs/voice-benchmarks.md)
         },
         "settings": {"tts": {"base_url": "http://127.0.0.1:8880/v1", "api_key_env": None,
                              "voice": "librivox/minter_card2_aged", "sample_rate": 24000}},
@@ -221,7 +226,7 @@ TTS: list[Fragment] = [
 
 PROFILES: list[Fragment] = [
     {"id": "nvidia-24gb", "title": "NVIDIA, 24 GB", "presets": {"llm": "llamacpp", "tts": "breeze2"},
-     "hint": "Qwen3.8-27B through llama.cpp and Breeze TTS 2 share one card (about 23 GB); hearing on the CPU."},
+     "hint": "Qwen4-35B-A3B through llama.cpp and Breeze TTS 2 share one card (about 23 GB); hearing on the CPU."},
     {"id": "nvidia-16gb", "title": "NVIDIA, 16 GB", "presets": {"llm": "ollama", "tts": "breeze2"},
      "hint": "Granite 4.2 8B on Ollama and Breeze TTS 2 share one card (about 12 GB); hearing on the CPU."},
     {"id": "nvidia-12gb", "title": "NVIDIA, 12 GB", "presets": {"llm": "ollama", "tts": "chatterbox"},

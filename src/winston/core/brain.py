@@ -23,7 +23,7 @@ import httpx
 from loguru import logger
 from mcp.client.session_group import StreamableHttpParameters
 import anthropic
-from openai import AsyncOpenAI, BadRequestError
+from openai import AsyncOpenAI, BadRequestError, InternalServerError
 from openai.types.chat.chat_completion_chunk import (ChatCompletionChunk, ChoiceDelta, ChoiceDeltaToolCall,
                                                      ChoiceDeltaToolCallFunction)
 from openai.types.chat.chat_completion_chunk import Choice as ChunkChoice
@@ -666,12 +666,20 @@ class WinstonLLM(OpenAILLMService):
             await self._afresh()
         try:
             return self._counted(await super().get_chat_completions(context))
-        except (BadRequestError, anthropic.BadRequestError) as e:
+        except (BadRequestError, InternalServerError, anthropic.BadRequestError) as e:
+            if self._think and self._effort and "effort" in str(e):
+                # A home effort the model does not take: Qwen4's template has no "medium", and llama.cpp answered
+                # every spoken home request with a 500 (2026-12-09). The model's own default from here on.
+                logger.warning(f"the brain does not take the home effort {self._effort!r} (llm.thinking.home_effort); "
+                               f"its default from now on ({e})")
+                self._effort = ""
             # llama.cpp and vLLM say the context is exceeded; Claude that the prompt is too long.
-            if not ("exceed" in str(e) or "too long" in str(e)) or not await start_over(context):
+            elif not isinstance(e, InternalServerError) and ("exceed" in str(e) or "too long" in str(e)) \
+                    and await start_over(context):
+                logger.warning(f"the conversation outgrew the model's context; a new one from the newest request ({e})")
+                await self._afresh()
+            else:
                 raise
-            logger.warning(f"the conversation outgrew the model's context; a new one from the newest request ({e})")
-            await self._afresh()
             return self._counted(await super().get_chat_completions(context))
 
     async def _afresh(self):

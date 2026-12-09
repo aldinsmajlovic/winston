@@ -26,7 +26,7 @@ from winston.engines.supervisor import _expand_model
 rec = {mib: memory.recommend(mib, 300) for mib in (8192, 10240, 12288, 16376, 24576)}
 check("each card's brain and voice, then the context filled up to 90%",
       {mib: (r["profile"], r["context"] // 1024) for mib, r in rec.items()},
-      {8192: ("nvidia-8gb", 112), 10240: ("ollama", 40), 12288: ("nvidia-12gb", 20), 16376: ("nvidia-16gb", 40),
+      {8192: ("nvidia-8gb", 112), 10240: ("ollama", 40), 12288: ("nvidia-12gb", 20), 16376: ("nvidia-16gb", 52),
        24576: ("nvidia-24gb", 16)})
 check("never under 16K, even when the card is already past 90%", memory.recommend(24576, 3000)["context"], 16384)
 check("other programs on the card leave the context less",

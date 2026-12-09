@@ -1,7 +1,7 @@
 """Brain trials: the same typed requests against whatever brain the config names, so two models
 (or two servers) can be compared on tool use and speed. Each case runs in a fresh conversation
-through the text channel with thinking off (as over voice), and passes when every expected tool
-was called and no forbidden one. Lights touched by the cases are put back afterwards.
+through the text channel with thinking off (with --spoken, as over the box: only home requests think),
+and passes when every expected tool was called and no forbidden one. Lights touched by the cases are put back afterwards.
 
 A case with `nudge` adds a made-up one to its first request, the way the briefing and next-talk
 nudges are added (announce.mention_note), and follow_up answers it here, so no real nudge is touched.
@@ -13,6 +13,8 @@ examples/trials/brain.yaml is the template. Results go to data/logs/brain_trials
     uv run python tests/brain_trials.py            # every case once
     uv run python tests/brain_trials.py --runs 3   # three rounds, for spread
     uv run python tests/brain_trials.py --think    # thinking on, as in the text channel
+    uv run python tests/brain_trials.py --spoken   # as over the box: only home requests think
+    uv run python tests/brain_trials.py --model M  # another model on the same server, config untouched
 """
 import argparse
 import asyncio
@@ -38,11 +40,18 @@ from winston.extension_host import client
 p = argparse.ArgumentParser()
 p.add_argument("--runs", type=int, default=1)
 p.add_argument("--think", action="store_true")
+p.add_argument("--spoken", action="store_true", help="ask as the box does: home requests think at llm.thinking.home_effort")
+p.add_argument("--effort", help="with --spoken: this home effort instead of the configured one")
 p.add_argument("--only", help="run only cases whose name contains this")
+p.add_argument("--model", help="ask the brain's server for this model instead of the configured one")
 args = p.parse_args()
 os.environ["WINSTON_THINKING"] = "1" if args.think else "0"
 
 CFG = load()
+if args.model:
+    CFG.llm.model = args.model
+if args.effort is not None:
+    CFG.llm.thinking.home_effort = args.effort
 cases_file = data_dir() / "trials" / "brain.yaml"
 if not cases_file.exists():
     cases_file = repo_root() / "examples" / "trials" / "brain.yaml"
@@ -77,7 +86,13 @@ if any("nudge" in c for c in CASES):
 
 
 def snapshot() -> dict:
-    return {e: httpx.get(f"{HA}/api/states/{e}", headers=H, timeout=10).json() for e in RESTORE}
+    out = {}
+    for e in RESTORE:
+        r = httpx.get(f"{HA}/api/states/{e}", headers=H, timeout=10)
+        if r.status_code == 404:    # before the case runs, so nothing is left changed
+            sys.exit(f"{e} (restore, {cases_file}) is not in Home Assistant; name the lights the cases touch")
+        out[e] = r.raise_for_status().json()
+    return out
 
 
 def restore(before: dict):
@@ -124,7 +139,8 @@ def matches(expect: str, called: list[str]) -> bool:
 async def run_case(case: dict) -> dict:
     before = snapshot()
     watch = Watch()
-    s = TextSession(CFG, mentions=False, channel="trial", observers=[watch]); await s.start()
+    s = TextSession(CFG, mentions=False, channel="trial", observers=[watch],
+                    brain_channel="satellite" if args.spoken else "text"); await s.start()
     ts, turns = time.time(), []
     try:
         for i, say in enumerate(case["say"]):
@@ -147,7 +163,8 @@ async def run_case(case: dict) -> dict:
 async def main():
     logger.remove(); logger.add(sys.stderr, level="ERROR")
     model = CFG.llm.model
-    print(f"brain: {model} at {CFG.llm.base_url}, thinking {'on' if args.think else 'off'}, "
+    print(f"brain: {model} at {CFG.llm.base_url}, thinking {'on' if args.think else 'off'}"
+          f"{f', spoken (home effort {CFG.llm.thinking.home_effort or 'model default'})' if args.spoken else ''}, "
           f"{len(CASES)} cases x {args.runs}\n")
     results = []
     for r in range(args.runs):
@@ -169,7 +186,8 @@ async def main():
     out.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y%m%d-%H%M%S")
     (out / f"{stamp}-{model.replace('/', '_').replace(':', '_')}.json").write_text(json.dumps(
-        {"model": model, "base_url": CFG.llm.base_url, "think": args.think, "results": results}, indent=1))
+        {"model": model, "base_url": CFG.llm.base_url, "think": args.think, "spoken": args.spoken,
+         "home_effort": CFG.llm.thinking.home_effort if args.spoken else None, "results": results}, indent=1))
     sys.exit(0 if passed == len(results) else 1)
 
 
